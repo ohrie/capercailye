@@ -198,6 +198,8 @@ function refreshExportButton(): void {
     ? m.app_export_cancel()
     : m.app_export_pdf();
   button.classList.toggle("button--cancel", exportBusy);
+  button.querySelector<HTMLElement>(".spinner")!.hidden = !exportBusy;
+  el("export-progress").hidden = !exportBusy;
   // The mode cannot be changed while an export runs.
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="map-mode"]')) {
     input.disabled = exportBusy;

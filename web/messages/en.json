@@ -125,6 +125,7 @@
   "app_print_view": "Print view",
   "app_export_pdf": "Export PDF",
   "app_export_cancel": "Cancel",
+  "app_export_progress": "Creating PDF …",
   "app_gpx_heading": "GPX track",
   "app_gpx_load": "Load GPX file",
   "app_gpx_hint": "Or drag a file onto the map.",

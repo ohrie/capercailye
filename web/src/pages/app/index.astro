@@ -84,6 +84,10 @@ const t = (key: keyof typeof m): string => (m[key] as (i: object, o: object) => 
         aria-label={t("app_mode_region")}
         data-i18n-aria-label="app_mode_region"
       >
+        <p class="export-progress" id="export-progress" role="status" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span data-i18n="app_export_progress">{t("app_export_progress")}</span>
+        </p>
         <div
           class="segmented"
           role="radiogroup"
@@ -206,6 +210,7 @@ const t = (key: keyof typeof m): string => (m[key] as (i: object, o: object) => 
           >
             <path d="M8 2v7.5M4.75 6.5 8 9.75l3.25-3.25M2.5 10.5v3h11v-3" />
           </svg>
+          <span class="spinner" aria-hidden="true" hidden></span>
           <span class="button__label" data-i18n="app_export_pdf">{t("app_export_pdf")}</span>
         </button>
         <p class="status" id="export-status" role="status" aria-live="polite"></p>
