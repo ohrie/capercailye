@@ -48,9 +48,19 @@ const STRIP_UPPER_MM = 7.2;
 /** Distance of the neighbour markers from the frame, and the most they may reach out. */
 const NEIGHBOUR_GAP_MM = 1.5;
 
-export function createPdf(orientation: Orientation, title: string): jsPDF {
+export interface PdfMetadata {
+  title: string;
+  /** Document language (PDF /Lang), also what screen readers use. */
+  language: "de-DE" | "en-US";
+}
+
+export function createPdf(orientation: Orientation, meta: PdfMetadata): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation, compress: true });
-  doc.setProperties({ title, creator: "capercailye" });
+  doc.setProperties({
+    title: meta.title,
+    creator: "capercailye",
+  });
+  doc.setLanguage(meta.language);
   return doc;
 }
 

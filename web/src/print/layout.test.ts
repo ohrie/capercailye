@@ -173,20 +173,16 @@ describe("helpers", () => {
   });
 
   test("layoutFilename", () => {
-    const one = computeLayout(settings({ area: defaultArea([7.78, 49.15], "portrait", 25000) }));
-    expect(layoutFilename(one, "de")).toBe("capercailye-1-25000-hoch.pdf");
-    expect(layoutFilename(one, "en")).toBe("capercailye-1-25000-portrait.pdf");
-    const six = computeLayout(settings({ mode: "pages", pages: 6 }));
-    expect(layoutFilename(six, "de")).toBe(`capercailye-1-${six.scale}-hoch-6-seiten.pdf`);
-    expect(layoutFilename({ scale: 21000, orientation: "portrait", count: 6 }, "de")).toBe(
-      "capercailye-1-21000-hoch-6-seiten.pdf",
+    const l = { scale: 25000 };
+    const de = (place?: string) => layoutFilename(l, { place, year: 2026, locale: "de" });
+    expect(de("Freiburg")).toBe("Karte-Freiburg-Maßstab-1-25000-2026.pdf");
+    expect(layoutFilename(l, { place: "Freiburg", year: 2026, locale: "en" })).toBe(
+      "Map-Freiburg-Scale-1-25000-2026.pdf",
     );
-    expect(layoutFilename({ scale: 25000, orientation: "landscape", count: 1 }, "de")).toBe(
-      "capercailye-1-25000-quer.pdf",
-    );
-    expect(layoutFilename({ scale: 21000, orientation: "landscape", count: 6 }, "en")).toBe(
-      "capercailye-1-21000-landscape-6-pages.pdf",
-    );
+    expect(de("Freiburg im Breisgau")).toBe("Karte-Freiburg-im-Breisgau-Maßstab-1-25000-2026.pdf");
+    expect(de("Frankfurt/Main: <Ost>")).toBe("Karte-Frankfurt-Main-Ost-Maßstab-1-25000-2026.pdf");
+    expect(de()).toBe("Karte-Maßstab-1-25000-2026.pdf");
+    expect(de("  / ")).toBe("Karte-Maßstab-1-25000-2026.pdf");
   });
 
   test("recenterArea keeps the size in Mercator and moves the centre", () => {

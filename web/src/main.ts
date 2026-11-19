@@ -21,6 +21,7 @@ import { installIcons } from "./icons";
 import { formatNumber } from "./i18n";
 import { areaOutside, interactionFor, type MapMode } from "./mode";
 import { m } from "./paraglide/messages.js";
+import { largestPlaceIn } from "./print/place";
 import { downloadBlob, exportLayout, type ExportResult, isAbortError } from "./print/export";
 import { PrintPlacement, rectAround, withPlacementLayers } from "./placement";
 import type { Obstacle } from "./placement/displace";
@@ -421,7 +422,9 @@ async function runExport(options: ExportCallOptions = {}): Promise<ExportResult>
     });
     if (controller.signal.aborted) throw new DOMException(m.app_status_cancelled(), "AbortError");
     setStatus(m.app_status_rendering());
+    const place = await largestPlaceIn(pmtilesUrl, l.area);
     const result = await exportLayout(l, {
+      place,
       style: currentStyle(wm.data),
       waymarkObstacles: wm.boxes,
       urban: wm.urban,
@@ -456,7 +459,8 @@ async function runExport(options: ExportCallOptions = {}): Promise<ExportResult>
           : m.app_status_done({ dpi: meta.dpi, size }),
       );
     }
-    if (options.download ?? true) downloadBlob(result.blob, layoutFilename(l));
+    if (options.download ?? true)
+      downloadBlob(result.blob, layoutFilename(l, { place, year: new Date().getFullYear() }));
     return result;
   } catch (err) {
     if (isAbortError(err)) {

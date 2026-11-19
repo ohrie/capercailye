@@ -69,7 +69,7 @@ export interface RegionData {
 const archives = new Map<string, PMTiles>();
 
 /** One PMTiles instance per URL (header and directories are cached inside it). */
-function archive(url: string): PMTiles {
+export function archive(url: string): PMTiles {
   let a = archives.get(url);
   if (!a) archives.set(url, (a = new PMTiles(url)));
   return a;

@@ -6,9 +6,17 @@ import type { UrbanKeep } from "../placement/collect";
 import type { Obstacle } from "../placement/displace";
 import type { VectorTileZoomMode } from "../style/sources";
 import { tileZoomHistogram } from "../tiles";
+import { getLocale } from "../paraglide/runtime.js";
 import { MAX_SHEETS, type SheetLayout } from "./layout";
 import { type Orientation, printableArea, type SizeMm } from "./paper";
-import { addSheetPage, createPdf, finishPdf, IMAGE_FORMAT, type PdfPageResult } from "./pdf";
+import {
+  addSheetPage,
+  createPdf,
+  finishPdf,
+  IMAGE_FORMAT,
+  type PdfMetadata,
+  type PdfPageResult,
+} from "./pdf";
 import { renderMapImage } from "./render";
 import { formatScale } from "./scale";
 
@@ -24,6 +32,8 @@ export interface ExportOptions {
    */
   waymarkObstacles?: readonly Obstacle[];
   urban?: UrbanKeep;
+  /** Largest settlement in the area (print/place.ts): in the PDF title, if there is one. */
+  place?: string;
   /** Checked before each sheet; the running sheet is finished first. */
   signal?: AbortSignal;
   /** Called before each sheet is rendered (1-based). */
@@ -72,6 +82,25 @@ export interface ExportResult {
   meta: ExportMeta;
 }
 
+/** Title and language of the PDF, in the language of the interface. */
+export function pdfMetadata(
+  layout: Pick<SheetLayout, "scale" | "count">,
+  place?: string,
+  locale = getLocale(),
+): PdfMetadata {
+  const scale = formatScale(layout.scale, locale);
+  const base = place
+    ? m.pdf_title({ place, scale }, { locale })
+    : m.pdf_title_no_place({ scale }, { locale });
+  return {
+    title:
+      layout.count > 1
+        ? m.pdf_title_pages_suffix({ title: base, count: layout.count }, { locale })
+        : base,
+    language: locale === "de" ? "de-DE" : "en-US",
+  };
+}
+
 function abortError(): DOMException {
   return new DOMException(m.app_status_cancelled(), "AbortError");
 }
@@ -90,12 +119,7 @@ export async function exportLayout(
   const t0 = performance.now();
   const total = layout.sheets.length;
   const sizeMm = printableArea(layout.orientation);
-  const doc = createPdf(
-    layout.orientation,
-    total > 1
-      ? m.pdf_title_pages({ scale: formatScale(layout.scale), count: total })
-      : m.pdf_title({ scale: formatScale(layout.scale) }),
-  );
+  const doc = createPdf(layout.orientation, pdfMetadata(layout, opts.place));
   const pages: PageMeta[] = [];
   let pdfPage: PdfPageResult | undefined;
 

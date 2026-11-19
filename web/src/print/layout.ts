@@ -56,6 +56,8 @@ export interface SheetLayout {
   sheets: Sheet[];
   /** Number of sheets, also when `tooLarge` (then > MAX_SHEETS). */
   count: number;
+  /** The area as drawn (lng/lat). */
+  area: Area;
   /** Centre of the area (lng/lat, centre in Mercator). */
   center: [number, number];
   /** The area at the layout zoom. */
@@ -236,6 +238,7 @@ export function computeLayout(settings: LayoutSettings): SheetLayout {
     rows,
     sheets,
     count,
+    area: settings.area,
     center,
     areaMm,
     gridMm,
@@ -272,18 +275,27 @@ export function recenterArea(area: Area, center: [number, number]): Area {
   );
 }
 
-/** "capercailye-1-25000-portrait.pdf", with several sheets "...-portrait-6-pages.pdf" (en; "hoch", "seiten" in de). */
+/** Characters no file system accepts, plus whitespace: each run becomes one "-". */
+const FILENAME_UNSAFE = /[\\/:*?"<>|\u0000-\u001f\s]+/g;
+
+/**
+ * "Karte-Freiburg-Maßstab-1-25000-2026.pdf" (de) or "Map-Freiburg-Scale-1-25000-2026.pdf" (en).
+ * `place` is the largest settlement in the area (src/print/place.ts), left out if there is none.
+ */
 export function layoutFilename(
-  layout: Pick<SheetLayout, "scale" | "orientation" | "count">,
-  locale?: Locale,
+  layout: Pick<SheetLayout, "scale">,
+  options: { place?: string; year: number; locale?: Locale },
 ): string {
-  const o =
-    layout.orientation === "portrait"
-      ? m.print_file_portrait({}, { locale })
-      : m.print_file_landscape({}, { locale });
-  const pages =
-    layout.count > 1 ? `-${m.print_file_pages({ count: layout.count }, { locale })}` : "";
-  return `capercailye-1-${layout.scale}-${o}${pages}.pdf`;
+  const { place, year, locale } = options;
+  const parts = [
+    m.print_file_map({}, { locale }),
+    place?.replace(FILENAME_UNSAFE, "-").replace(/^-+|-+$/g, ""),
+    m.print_file_scale({}, { locale }),
+    "1",
+    String(layout.scale),
+    String(year),
+  ];
+  return `${parts.filter(Boolean).join("-")}.pdf`;
 }
 
 /** "6 × A4 portrait · 1:21,000" (en) or "6 × A4 hoch · 1:21 000" (de). */
