@@ -358,7 +358,7 @@ independent villages):
 **Bus stops are not in `poi`:** `highway=bus_stop` and `public_transport=platform` are not mapped. Bus
 stops come from the GTFS timetable data
 (SPEC.md 5) as a separate small file `capercailye-busstops.pmtiles` (layer `bus_stop`, points,
-z10–z14, attrs `name`, `sat`, `sun`, `min`; built by `transit/`), not by this profile.
+z10–z14, attrs `name`, `sat`, `sun`, `min`, plus `src` (`osm`/`gtfs`, only for countries with an OSM source such as `at`, whose OSM stops have no `sat`/`sun`/`min`); built by `transit/`), not by this profile.
 Railway stations and halts (`railway=station|halt`) stay in `poi`.
 
 ### Densities (BW, z12, build 0.3.0-m7 of 2026-11-14)

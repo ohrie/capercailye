@@ -272,7 +272,7 @@ Nicht ohne neuen Auftrag bauen:
 - **Layer:** `transport`, `routes` (ab z11), `landcover`, `protected_area`, `water`, `waterway`, `cliff`,
   `building` (jedes Gebäude bei z12–14; Merkmal `industrial`), `place`, `peak`, `poi` (ab z12, Art-Tabelle mit
   `rank`). Booleans nur wenn wahr; optionale Attribute fehlen statt leer; Flächen-POIs ergeben einen Punkt.
-  Bushaltestellen stehen nicht im Schema, sondern in einer eigenen Datei (`bus_stop`: `name`, `sat`, `sun`, `min`, z10–14).
+  Bushaltestellen stehen nicht im Schema, sondern in einer eigenen Datei (`bus_stop`: `name`, `sat`, `sun`, `min`, z10–14; Österreich nur aus OSM: `src`=`osm`, ohne `sat`/`sun`/`min`, siehe `transit/README.md`).
 - **Druckzoom:** Die App lädt Tiles beim gebrochenen Druckzoom gerundet (`VECTOR_TILE_ZOOM = "round"`: 1:25 000
   → z13, 1:50 000 → z12); alle druckrelevanten Features müssen deshalb ab z12 mit geringer Vereinfachung in den
   Tiles sein (z12: 0,1 px, keine Mindestlänge). Wegzeichen und Ausdünnung lesen den Layer `routes`/`poi` der z12-Tiles.

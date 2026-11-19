@@ -4,7 +4,7 @@
  *
  * Aufruf:
  *   bun transit/busstops.ts --gtfs <entpacktes-GTFS-Verzeichnis> --out <datei.geojsonl>
- *       [--min 4] [--saturday YYYY-MM-DD] [--bbox minLon,minLat,maxLon,maxLat]
+ *       [--country de|ch|at|...] [--regions <gebiete.geojson>] [--src gtfs] [--min 4] [--saturday YYYY-MM-DD] [--bbox minLon,minLat,maxLon,maxLat]
  *       [--cluster-m 150] [--merge-m 75] [--include-on-demand] [--include-rail-replacement] [--stats <datei.json>] [--all <datei.geojsonl>]
  *
  * --merge-m: ausgewaehlte Haltestellen im Umkreis dieser Metern (Leader-Verfahren) zu einem Symbol zusammenfassen
@@ -14,6 +14,8 @@
  */
 import { createWriteStream, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Route } from "./countries/profile.ts";
+import { Area, M_PER_DEG, cmp, mergeNearby } from "./geo.ts";
 
 // ---------------------------------------------------------------- Argumente
 const args = new Map<string, string>();
@@ -34,6 +36,15 @@ const THRESHOLD = Number(args.get("min") ?? 4);
 const CLUSTER_M = Number(args.get("cluster-m") ?? 150);
 const MERGE_M = Number(args.get("merge-m") ?? 75);
 if (Number.isNaN(MERGE_M) || MERGE_M < 0) throw new Error("--merge-m: Meter >= 0 (0 = aus)");
+// Laenderprofil (transit/countries/<land>.ts): Feiertage, Bus-Typen, Bedarfs-/Ersatzverkehr, Landesfilter
+const COUNTRY = args.get("country") ?? "de";
+if (!/^[a-z]{2}$/.test(COUNTRY)) throw new Error("--country: Laendercode wie de, ch, at");
+const profile = (await import(`./countries/${COUNTRY}.ts`)).default as import("./countries/profile.ts").Profile;
+// Gemischte Laender (GTFS nur fuer einzelne Regionen, Rest OSM): --regions <geojson mit Gebieten> beschraenkt die Masten auf diese Gebiete,
+// --src gtfs setzt das Attribut src. Ohne beide Optionen bleibt die Ausgabe wie bei de/ch.
+const regionsFile = args.get("regions");
+const regionAreas = regionsFile ? (JSON.parse(readFileSync(regionsFile, "utf8")).features as { geometry: any }[]).map((f) => new Area(f.geometry)) : undefined;
+const SRC = args.get("src");
 const INCLUDE_ON_DEMAND = args.has("include-on-demand");
 const INCLUDE_RAIL_REPLACEMENT = args.has("include-rail-replacement");
 const bbox = args.get("bbox")?.split(",").map(Number) as [number, number, number, number] | undefined;
@@ -123,11 +134,11 @@ function easter(y: number): Date {
   const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
   return new Date(Date.UTC(y, month - 1, day));
 }
-/** Bundesweite gesetzliche Feiertage (YYYYMMDD). */
+/** Bundesweite gesetzliche Feiertage (YYYYMMDD) laut Laenderprofil. */
 function nationalHolidays(y: number): Set<number> {
   const e = easter(y);
-  const fixed = [new Date(Date.UTC(y, 0, 1)), new Date(Date.UTC(y, 4, 1)), new Date(Date.UTC(y, 9, 3)), new Date(Date.UTC(y, 11, 25)), new Date(Date.UTC(y, 11, 26))];
-  const moving = [-2, 0, 1, 39, 50, 51].map((n) => addDays(e, n)); // Karfreitag .. Pfingstmontag (50 = Pfingstsonntag)
+  const fixed = profile.holidays.fixed.map(([m, d]) => new Date(Date.UTC(y, m - 1, d)));
+  const moving = profile.holidays.easterOffsets.map((n) => addDays(e, n));
   return new Set([...fixed, ...moving].map(ymd));
 }
 
@@ -202,29 +213,20 @@ for (const id of new Set([...calendar.keys(), ...exceptions.keys()])) {
 log(`Dienste, die am Samstag/Sonntag fahren: ${serviceFlag.size}`);
 
 // ---------------------------------------------------------------- 2. Bus-Linien
-// Bus: route_type 3 und 700-799. Bedarfsverkehr (Rufbus, AST, ALT, ...) wird ausgeschlossen:
-//  - route_type 715 (Demand and Response Bus Service)
-//  - route_type 3 mit Linienname nach Muster (der Feed kennzeichnet Bedarfsverkehr nur im Namen)
-const ON_DEMAND = /(?<![a-zäöüß])(ast|alt|alf|alfa|alita|ruf[a-zäöüß]*|anruf[a-zäöüß]*|[a-zäöüß]*taxi[a-zäöüß]*|bedarf[a-zäöüß]*|on-?demand|flex[a-zäöüß]*)(?![a-zäöüß])/i;
-// Schienenersatzverkehr (Busse unter route_type 3 mit Bahn-Liniennamen) wird ebenfalls ausgeschlossen:
-// er ist vorübergehend und würde Bahnhöfe als Bushaltestellen erscheinen lassen. Erkennung am Namen:
-//  - SEV..., RB/RE/IRE/MEX/REX/RS/IC/ICE/EC + Ziffer, Namensteil "EV" (z. B. 3EV, S5EV), "Schienenersatz"
-//  - S<Ziffer>/U<Ziffer>, wenn dieser Liniennamen im Feed auch als Bahn-/S-/U-Bahn-Linie (route_type 0-2) vorkommt
-const RAIL_REPLACEMENT = /^(SEV|(RB|RE|IRE|MEX|REX|RS|IC|ICE|EC)\s*\d)|^\s*\d*\s*EV\b|\d\s*EV\b|schienenersatz/i;
+// Bus, Bedarfsverkehr und Schienenersatzverkehr (ausgeschlossen) erkennt das Laenderprofil.
 const busRoutes = new Set<string>();
 const routeTypeCount = new Map<string, number>();
 let excludedOnDemand = 0, excludedRail = 0;
-type Route = { id: string; type: number; short: string; long: string };
 const routes: Route[] = [];
 await readTable(join(gtfsDir, "routes.txt"), (g) => {
-  routes.push({ id: g("route_id"), type: +g("route_type"), short: g("route_short_name").trim(), long: g("route_long_name") });
+  routes.push({ id: g("route_id"), type: +g("route_type"), short: g("route_short_name").trim(), long: g("route_long_name"), desc: g("route_desc").trim() });
   routeTypeCount.set(g("route_type"), (routeTypeCount.get(g("route_type")) ?? 0) + 1);
 });
 const railNames = new Set(routes.filter((r) => r.type <= 2).map((r) => r.short));
 for (const r of routes) {
-  if (!(r.type === 3 || (r.type >= 700 && r.type <= 799))) continue;
-  if (!INCLUDE_ON_DEMAND && (r.type === 715 || ON_DEMAND.test(`${r.short} ${r.long}`))) { excludedOnDemand++; continue; }
-  if (!INCLUDE_RAIL_REPLACEMENT && r.type === 3 && (RAIL_REPLACEMENT.test(`${r.short} ${r.long}`) || (/^[SU]\s*\d/i.test(r.short) && railNames.has(r.short)))) { excludedRail++; continue; }
+  if (!profile.isBusType(r.type)) continue;
+  if (!INCLUDE_ON_DEMAND && profile.isOnDemand(r)) { excludedOnDemand++; continue; }
+  if (!INCLUDE_RAIL_REPLACEMENT && profile.isRailReplacement(r, railNames)) { excludedRail++; continue; }
   busRoutes.add(r.id);
 }
 log(`route_type im Feed: ${[...routeTypeCount].sort().map(([k, v]) => `${k}:${v}`).join(" ")}; Bus-Linien ${busRoutes.size}, ausgeschlossen: Bedarfsverkehr ${excludedOnDemand}, Schienenersatzverkehr ${excludedRail}`);
@@ -243,17 +245,20 @@ type Stop = { id: string; name: string; lat: number; lon: number; parent: string
 const stops: Stop[] = [];
 const stopIdx = new Map<string, number>();
 const stopById = new Map<string, Stop>();
+const foreign = new Set<string>(); // Masten ausserhalb des Landes (Profil), zaehlen nicht
 await readTable(join(gtfsDir, "stops.txt"), (g) => {
   const s: Stop = { id: g("stop_id"), name: g("stop_name"), lat: +g("stop_lat"), lon: +g("stop_lon"), parent: g("parent_station"), type: g("location_type") };
   stopById.set(s.id, s);
-  if (s.type === "" || s.type === "0") { stopIdx.set(s.id, stops.length); stops.push(s); }
+  if ((s.type === "" || s.type === "0") && (!profile.isDomesticStop(g) || (regionAreas && !regionAreas.some((a) => a.contains(s.lon, s.lat))))) foreign.add(s.id);
+  else if (s.type === "" || s.type === "0") { stopIdx.set(s.id, stops.length); stops.push(s); }
 });
-log(`Masten (location_type 0): ${stops.length}`);
+log(`Masten (location_type 0): ${stops.length}; Auslandsmasten ausgeschlossen: ${foreign.size}`);
 
 // ---------------------------------------------------------------- 5. stop_times streamen
 const sat = new Int32Array(stops.length);
 const sun = new Int32Array(stops.length);
 const pickupTypeCount = [0, 0, 0, 0];
+let foreignRows = 0;
 let rows = 0, activeRows = 0, counted = 0, reentered = 0, unknownStops = 0, badRows = 0;
 const done = new Set<string>();
 let curTrip = "", curFlag = 0;
@@ -266,7 +271,7 @@ function flush() {
     for (let i = 0; i < buf.length; i++) {
       if (i === last) continue; // letzte Haltestelle: nur Ausstieg
       const b = buf[i]!;
-      if (b.p === 1) continue;
+      if (b.p === 1 || b.s < 0) continue; // s < 0: Auslandshalt, nur fuer die Reihenfolge da
       if (curFlag & 1) sat[b.s]!++;
       if (curFlag & 2) sun[b.s]!++;
       counted++;
@@ -301,14 +306,18 @@ function flush() {
     if (!curFlag) continue;
     activeRows++;
     const s = stopIdx.get(row[iStop]!);
-    if (s === undefined) { unknownStops++; continue; }
+    if (s === undefined) {
+      // Auslandshalt bleibt als Platzhalter in der Fahrt, damit der letzte Inlandshalt einer Fahrt ins Ausland als Abfahrt zaehlt
+      if (foreign.has(row[iStop]!)) { foreignRows++; buf.push({ s: -1, seq: +row[iSeq]!, p: 1 }); } else unknownStops++;
+      continue;
+    }
     const p = iPick >= 0 && row[iPick] !== "" ? +row[iPick]! : 0;
     pickupTypeCount[p]!++;
     buf.push({ s, seq: +row[iSeq]!, p });
   }
   flush();
 }
-log(`stop_times: ${rows} Zeilen, ${activeRows} davon in Bus-Fahrten am Wochenende, ${counted} Abfahrten gezaehlt; pickup_type 0/1/2/3: ${pickupTypeCount.join("/")}; Fahrten nicht zusammenhaengend: ${reentered}; unbekannte Masten: ${unknownStops}; defekte Zeilen: ${badRows}`);
+log(`stop_times: ${rows} Zeilen, ${activeRows} davon in Bus-Fahrten am Wochenende, ${counted} Abfahrten gezaehlt; pickup_type 0/1/2/3: ${pickupTypeCount.join("/")}; Fahrten nicht zusammenhaengend: ${reentered}; unbekannte Masten: ${unknownStops}; Auslandszeilen: ${foreignRows}; defekte Zeilen: ${badRows}`);
 
 // ---------------------------------------------------------------- 6. Masten zu Haltestellen zusammenfassen
 // a) parent_station (location_type 1) -> eine Einheit; Masten ohne Elternstation -> eigene Einheit.
@@ -338,7 +347,6 @@ unitList.forEach((u, i) => {
   if (!a) byName.set(k, (a = []));
   a.push(i);
 });
-const M_PER_DEG = 111320;
 const dist = (a: Unit, b: Unit) => {
   const la = a.sumLat / a.n, lb = b.sumLat / b.n;
   const dy = (la - lb) * M_PER_DEG;
@@ -403,48 +411,9 @@ log(`ausgewaehlt (min(Sa,So) >= ${THRESHOLD}): ${selection.length}; groesste Aus
 // dann Name (Code-Einheiten-Vergleich), lon, lat; die beste noch freie wird Repraesentant und nimmt alle freien
 // im Umkreis `radiusM` von SICH SELBST (keine Ketten). Position, Name und Abfahrten sind die des Repraesentanten.
 // Gerechnet wird ueber alle ausgewaehlten, --bbox filtert erst danach.
-const cmp = <T>(a: T, b: T) => (a < b ? -1 : a > b ? 1 : 0);
-
-/** Leader-Zusammenfassung (rein, deterministisch): Repraesentanten in Reihenfolge der Rangfolge + groesste Gruppe. */
-function mergeNearby(list: readonly Sel[], radiusM: number): { kept: Sel[]; largest: { count: number; name: string } } {
-  const sorted = [...list].sort((a, b) => b.min - a.min || b.sat + b.sun - (a.sat + a.sun) || cmp(a.name, b.name) || cmp(a.lon, b.lon) || cmp(a.lat, b.lat));
-  if (radiusM <= 0) return { kept: sorted, largest: { count: 1, name: sorted[0]?.name ?? "" } };
-  const cell = radiusM / M_PER_DEG; // Zellgroesse in Grad (Breite); Laenge grosszuegig (cos >= 0.56 in Deutschland)
-  const cellLon = cell * 1.8;
-  const key = (s: Sel) => `${Math.floor(s.lon / cellLon)},${Math.floor(s.lat / cell)}`;
-  const grid = new Map<string, number[]>();
-  sorted.forEach((s, i) => {
-    const k = key(s);
-    let a = grid.get(k);
-    if (!a) grid.set(k, (a = []));
-    a.push(i);
-  });
-  const geoDist = (a: Sel, b: Sel) => {
-    const dy = (a.lat - b.lat) * M_PER_DEG;
-    const dx = (a.lon - b.lon) * M_PER_DEG * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
-    return Math.hypot(dx, dy);
-  };
-  const taken = new Array<boolean>(sorted.length).fill(false);
-  const kept: Sel[] = [];
-  let largest = { count: 0, name: "" };
-  for (let i = 0; i < sorted.length; i++) {
-    if (taken[i]) continue;
-    taken[i] = true;
-    const lead = sorted[i]!;
-    let count = 1;
-    const cx = Math.floor(lead.lon / cellLon), cy = Math.floor(lead.lat / cell);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      for (const j of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
-        if (!taken[j] && geoDist(lead, sorted[j]!) <= radiusM) { taken[j] = true; count++; }
-      }
-    }
-    if (count > largest.count) largest = { count, name: lead.name };
-    kept.push(lead);
-  }
-  return { kept, largest };
-}
-
-const merged = mergeNearby(selection, MERGE_M);
+const selOrder = (a: Sel, b: Sel) => b.min - a.min || b.sat + b.sun - (a.sat + a.sun) || cmp(a.name, b.name) || cmp(a.lon, b.lon) || cmp(a.lat, b.lat);
+const mergedRaw = mergeNearby(selection, MERGE_M, selOrder);
+const merged = { kept: mergedRaw.kept, largest: { count: mergedRaw.largest.count, name: mergedRaw.largest.lead?.name ?? "" } };
 log(MERGE_M > 0 ? `zusammengefasst (<= ${MERGE_M} m): ${selection.length} -> ${merged.kept.length}; groesste Gruppe: ${merged.largest.count} (${merged.largest.name})` : "Zusammenfassen aus (--merge-m 0)");
 
 // ---------------------------------------------------------------- 9. Ausgabe
@@ -453,10 +422,10 @@ let inBbox = 0;
 for (const s of merged.kept) {
   if (bbox && (s.lon < bbox[0] || s.lat < bbox[1] || s.lon > bbox[2] || s.lat > bbox[3])) continue;
   inBbox++;
-  out.write(JSON.stringify({ type: "Feature", properties: { name: s.name, sat: s.sat, sun: s.sun, min: s.min }, geometry: { type: "Point", coordinates: [+s.lon.toFixed(6), +s.lat.toFixed(6)] } }) + "\n");
+  out.write(JSON.stringify({ type: "Feature", properties: { name: s.name, sat: s.sat, sun: s.sun, min: s.min, ...(SRC ? { src: SRC } : {}) }, geometry: { type: "Point", coordinates: [+s.lon.toFixed(6), +s.lat.toFixed(6)] } }) + "\n");
 }
 await new Promise<void>((r) => out.end(r));
 if (bbox) log(`davon in bbox: ${inBbox}`);
 
-const stats = { saturday: SAT, sunday: SUN, feedValidity: [feedMin, feedMax], threshold: THRESHOLD, clusterM: CLUSTER_M, mergeM: MERGE_M, routeTypes: Object.fromEntries(routeTypeCount), busRoutes: busRoutes.size, onDemandRoutesExcluded: excludedOnDemand, railReplacementRoutesExcluded: excludedRail, busTripsWeekend: tripFlag.size, departuresCounted: counted, pickupTypeCount, stopsWithDepartures: clusters.size, selected: merged.kept.length, selectedBeforeMerge: selection.length, selectedAfterMerge: merged.kept.length, largestMergedGroup: merged.largest, inBbox: bbox ? inBbox : null, maxSpreadM: Math.round(maxSpreadM), seconds: Math.round((performance.now() - t0) / 1000) };
+const stats = { country: COUNTRY, saturday: SAT, sunday: SUN, feedValidity: [feedMin, feedMax], threshold: THRESHOLD, clusterM: CLUSTER_M, mergeM: MERGE_M, routeTypes: Object.fromEntries(routeTypeCount), busRoutes: busRoutes.size, onDemandRoutesExcluded: excludedOnDemand, railReplacementRoutesExcluded: excludedRail, busTripsWeekend: tripFlag.size, departuresCounted: counted, pickupTypeCount, stopsWithDepartures: clusters.size, selected: merged.kept.length, selectedBeforeMerge: selection.length, selectedAfterMerge: merged.kept.length, largestMergedGroup: merged.largest, inBbox: bbox ? inBbox : null, maxSpreadM: Math.round(maxSpreadM), seconds: Math.round((performance.now() - t0) / 1000) };
 if (args.get("stats")) writeFileSync(args.get("stats")!, JSON.stringify(stats, null, 2) + "\n");
