@@ -37,7 +37,7 @@ curl -fL -o "$CAPERCAILYE_DATA"/rheinland-pfalz-latest.osm.pbf \
   https://download.geofabrik.de/europe/germany/rheinland-pfalz-latest.osm.pbf
 ```
 
-Rheinland-Pfalz hat rund 270 MB, Baden-Württemberg rund 640 MB, ganz Deutschland rund 4,9 GB.
+Rheinland-Pfalz hat rund 270 MB, Baden-Württemberg rund 640 MB, ganz Deutschland rund 4,9 GB, DACH (Deutschland, Österreich, Schweiz) rund 6,3 GB.
 
 ### 2. Vektorkacheln bauen
 
@@ -64,7 +64,7 @@ transit/build.sh            # lädt beim ersten Mal den gtfs.de-Feed, baut caper
 transit/build.sh --refresh  # Feed neu laden
 ```
 
-Die Datei deckt ganz Deutschland ab und ist unabhängig vom Gebiet der OSM-Kacheln; sie muss nicht
+Je Land (de, ch, at) gibt es eine eigene Datei, unabhängig vom Gebiet der OSM-Kacheln; sie muss nicht
 je Gebiet neu gebaut werden. Der kostenlose Feed gilt nur 30 Tage, die Haltestellenkarte ist also
 ein Schnappschuss und sollte gelegentlich mit `--refresh` aufgefrischt werden. Quelle, Regeln und
 Optionen: [transit/README.md](transit/README.md). Fehlt die Datei, läuft die App ohne

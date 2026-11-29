@@ -20,7 +20,7 @@ einige hundert MB (stop_times.txt mit 2,1 GB wird gestreamt). Plattenplatz für 
 
 Ausgabe (im Verzeichnis `CAPERCAILYE_DATA`):
 
-- `$CAPERCAILYE_DATA/capercailye-busstops.pmtiles` (rund 24 MB für ganz Deutschland, 124 265 Haltestellen)
+- `$CAPERCAILYE_DATA/capercailye-busstops.pmtiles` (rund 24 MB nur Deutschland, 124 265 Haltestellen)
 - `$CAPERCAILYE_DATA/capercailye-busstops.geojsonl` (Zwischendatei, GeoJSON Lines)
 - `$CAPERCAILYE_DATA/tmp/busstops-stats.json` (Zahlen des Laufs)
 

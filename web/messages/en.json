@@ -71,7 +71,7 @@
   "landing_feldberg_alt": "Hiking map of the Feldberg summit in the Southern Black Forest with marked trails, waymarks, huts, streams and dense contour lines",
   "landing_feldberg_caption_html": "<b>Feldberg</b>, Southern Black Forest, Baden-Württemberg",
   "landing_img_credit_html": "Map images: © <a href=\"{osmUrl}\">OpenStreetMap contributors</a> (ODbL) · Relief: Mapterhorn, German state survey agencies, modified · Bus stops (where shown): DELFI e.V. / gtfs.de, analysed (CC BY 4.0); opentransportdata.swiss, analysed · <a href=\"{sourcesUrl}\">Full sources</a>",
-  "landing_coverage_html": "<b>Coverage:</b> map data is available for all of Germany.",
+  "landing_coverage_html": "<b>Coverage:</b> map data is available for Germany, Austria and Switzerland.",
   "landing_thanks_title": "Free and open source",
   "landing_thanks_lead": "capercailye is free to use and open source (MIT). It only exists because other people decided to share their work openly, and we are grateful to every one of them.",
   "landing_thanks_data_title": "Open data and infrastructure",

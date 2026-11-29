@@ -71,7 +71,7 @@
   "landing_feldberg_alt": "Wanderkarte des Feldberg-Gipfels im Südschwarzwald mit markierten Wegen, Wegzeichen, Hütten, Bächen und dichten Höhenlinien",
   "landing_feldberg_caption_html": "<b>Feldberg</b>, Südschwarzwald, Baden-Württemberg",
   "landing_img_credit_html": "Kartenbilder: © <a href=\"{osmUrl}\">OpenStreetMap-Mitwirkende</a> (ODbL) · Relief: Mapterhorn, Vermessungsverwaltungen der Länder, bearbeitet · Bushaltestellen (wo gezeigt): DELFI e.V. / gtfs.de, ausgewertet (CC BY 4.0); opentransportdata.swiss, ausgewertet · <a href=\"{sourcesUrl}\">Alle Quellen</a>",
-  "landing_coverage_html": "<b>Abdeckung:</b> Kartendaten gibt es für ganz Deutschland.",
+  "landing_coverage_html": "<b>Abdeckung:</b> Kartendaten gibt es für Deutschland, Österreich und die Schweiz.",
   "landing_thanks_title": "Frei und quelloffen",
   "landing_thanks_lead": "capercailye ist kostenlos nutzbar und quelloffen (MIT). Das Projekt gibt es nur, weil andere ihre Arbeit offen teilen – dafür gilt allen ein herzlicher Dank.",
   "landing_thanks_data_title": "Offene Daten und Infrastruktur",
