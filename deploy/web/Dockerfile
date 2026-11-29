@@ -4,7 +4,7 @@
 # --- 1. Seite bauen (Astro: Landingpage, Rechtsseiten, App) -----------------------------
 FROM oven/bun:1.4.2 AS build
 WORKDIR /src/web
-ARG VITE_PMTILES_PATH=data/capercailye-de.pmtiles
+ARG VITE_PMTILES_PATH=data/capercailye-dach.pmtiles
 ENV VITE_PMTILES_PATH=$VITE_PMTILES_PATH
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile

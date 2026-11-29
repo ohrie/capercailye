@@ -23,9 +23,10 @@ ARG TARGETARCH
 # Benutzer im Container; /srv/capercailye auf dem Host muss für diese UID beschreibbar sein
 ARG UPDATER_UID=1000
 
+# osmium-tool: transit/build.sh at (Haltestellen Österreich aus dem OSM-Auszug)
 # time: /usr/bin/time -v misst den Speicherbedarf je Schritt (update.sh); util-linux liefert flock
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl unzip ca-certificates libsqlite3-0 zlib1g libstdc++6 util-linux time tzdata \
+ && apt-get install -y --no-install-recommends curl unzip ca-certificates libsqlite3-0 zlib1g libstdc++6 util-linux time tzdata osmium-tool \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=tippecanoe /usr/local/bin/tippecanoe /usr/local/bin/tile-join /usr/local/bin/

@@ -15,7 +15,7 @@ mehrseitiges PDF, das man selbst druckt. Eigener Kartenstil, ausgelegt auf Lesba
 
 **Für wen:** Wanderer, die Papier statt Bildschirm mitnehmen wollen. Öffentlicher Dienst, kostenlos,
 Quellcode MIT. Kartendaten: Deutschland (Tile-Build mit Planetiler läuft für jedes Geofabrik-Extrakt;
-im Betrieb ganz Deutschland; lokal zum Testen die Extrakte von Rheinland-Pfalz und Baden-Württemberg).
+im Betrieb DACH (Deutschland, Österreich, Schweiz); lokal zum Testen die Extrakte von Rheinland-Pfalz und Baden-Württemberg).
 
 **Bewusst nicht:**
 - kein Backend, keine Konten, keine Speicherung von Nutzerdaten (Gebiet, GPX und Einstellungen sind
@@ -296,7 +296,7 @@ Hier: Form, Begründungen, Messwerte, Risiken. Befehle, Einrichtung, Rollback, L
 stehen in `deploy/README.md` (maßgeblich, nicht hier duplizieren).
 
 - **Form:** Compose-Projekt `capercailye` mit zwei Diensten. `web`: Multi-Stage (Bun-Build von Landingpage
-  und App mit `VITE_PMTILES_PATH=data/capercailye-de.pmtiles`) → `nginx:alpine`; liefert `/`, `/app/`
+  und App mit `VITE_PMTILES_PATH=data/capercailye-dach.pmtiles`) → `nginx:alpine`; liefert `/`, `/app/`
   (SPA-Fallback), `/app/data/` (PMTiles read-only, ohne gzip, Range-Requests). `updater`: Planetiler + bun +
   tippecanoe + supercronic, kein Port, `traefik.enable=false`. **Traefik** terminiert
   TLS und routet per Label (`Host(DOMAIN)`); er hängt sich an das projekteigene Netzwerk `capercailye_network`.
@@ -319,21 +319,21 @@ stehen in `deploy/README.md` (maßgeblich, nicht hier duplizieren).
   Einstellungen in `deploy/deploy.env` (`DEPLOY_HOST`, `DEPLOY_DIR`) und `deploy/.env` bzw. die `.env` auf dem Server
   (`DOMAIN`, `DATA_ROOT`, RAM-/CPU-Limits); beide Dateien sind gitignored, die `*.example`-Vorlagen im Repo
   enthalten nur Platzhalter. Rollback: `app.prev/` bzw. `work/prev/`.
-- **Updater:** jeden **Dienstag 02:23 Europe/Berlin** (`updater/crontab`): OSM-Extrakt `germany-latest` laden
-  (nur wenn neuer, md5-geprüft), Tiles bauen, Haltestellen bauen, mit `check.ts` prüfen (lesbar, maxzoom 14,
+- **Updater:** jeden **Dienstag 02:23 Europe/Berlin** (`updater/crontab`): OSM-Extrakt `dach-latest` laden
+  (nur wenn neuer, md5-geprüft), Tiles `capercailye-dach.pmtiles` bauen, Haltestellen je Land (`BUSSTOPS_COUNTRIES`: de, ch GTFS, at OSM) bauen, mit `check.ts` prüfen (lesbar, maxzoom 14,
   ≥ 70 % der alten Größe, OSM-Stand nicht älter), dann je Datei atomarer `mv` nach `live/` (Vorgänger als
   Hardlink in `work/prev/`). Schlägt etwas fehl, bleibt `live/` unverändert. `flock` verhindert Doppelläufe.
-  Geofabrik veröffentlicht `germany-latest` abends (UTC), um 02:23 liegen also die Daten vom Montag vor; Zeitumstellungen
+  Geofabrik veröffentlicht `dach-latest` abends (UTC), um 02:23 liegen also die Daten vom Montag vor; Zeitumstellungen
   fallen auf Sonntage, der Termin entfällt nie und läuft nie doppelt. Geofabrik leitet `-latest` auf einen Spiegel
   um, die `.md5` liegt dort neben der Datei (das Skript folgt der Weiterleitung und holt die Prüfsumme vom Spiegel).
-- **GTFS-Regel:** Feed nur laden, wenn keiner da ist oder der neueste älter als der letzte Fahrplanwechsel
+- **GTFS-Regel (je GTFS-Land, de und ch):** Feed nur laden, wenn keiner da ist oder der neueste älter als der letzte Fahrplanwechsel
   (**15. Dezember**) ist; Haltestellen nur dann (oder wenn die Datei in `live/` fehlt) neu bauen. Übersteuern mit
   `GTFS_REFRESH=1|0`.
 - **Grenzen:** Updater `mem_limit` 5g, `JAVA_XMX` 3g, `cpus` 4
   (und 4 Planetiler-Threads, mindestens ein Kern bleibt für nginx), Schritte nacheinander,
-  `nice 10`, mindestens 60 GB freie Platte (`MIN_FREE_GB`); `web` 256m. Alles in `.env` überschreibbar. Planetiler hält
+  `nice 10`, mindestens 80 GB freie Platte (`MIN_FREE_GB`); `web` 256m. Alles in `.env` überschreibbar. Planetiler hält
   Knotendaten in mmap-Dateien (Seitencache, wird bei Druck freigegeben): langsamer, kein OOM.
-- **Gemessen (erster Deutschland-Lauf, 2026-11-15):** 82 min gesamt; Download 46 s; Tiles 80 min bei 4,1 GB RSS;
+- **Gemessen (erster Deutschland-Lauf, 2026-11-15, vor dem Umstieg auf DACH; DACH erwartet ~5,5 GB Ausgabe, Auszug 6,3 GB, Zeit noch nicht gemessen):** 82 min gesamt; Download 46 s; Tiles 80 min bei 4,1 GB RSS;
   Haltestellen 101 s bei 1,4 GB RSS; Ausgabe 4,3 GB + 23 MB; `work/` danach 6,9 GB. Planetiler ist bei knappem Seitencache
   plattengebunden (Knoten-Lookups passen nicht in den Cache); bei Engpässen den Zeitpunkt verschieben oder `JAVA_XMX` senken.
 - **Risiken:**

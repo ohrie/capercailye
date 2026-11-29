@@ -111,7 +111,7 @@ ersten Mal einige Minuten; danach nutzt Docker seinen Schichtcache.
 
 ### Erste Daten
 
-Die Kacheln entstehen beim ersten Updater-Lauf (Auszug ~4–5 GB, dauert für Deutschland länger):
+Die Kacheln entstehen beim ersten Updater-Lauf (DACH-Auszug ~6,3 GB, Kacheln etwa 2–3 Stunden, siehe „Updater“):
 
 ```sh
 deploy/deploy.sh --update-now
@@ -120,8 +120,9 @@ ssh <ssh-ziel> 'tail -n +1 -f "$(ls -t /srv/capercailye/work/logs/update-*.log |
 ```
 
 Bis die Kacheln in `live/` liegen, zeigt die App keine Karte. Wer sie schon lokal gebaut hat, kopiert
-sie stattdessen: `scp capercailye-de.pmtiles capercailye-busstops.pmtiles <ssh-ziel>:/srv/capercailye/live/`.
-Der Dateiname `capercailye-de.pmtiles` ist im App-Build festgelegt (`VITE_PMTILES_PATH` im Dockerfile).
+sie stattdessen: `scp capercailye-dach.pmtiles capercailye-busstops*.pmtiles <ssh-ziel>:/srv/capercailye/live/`.
+Der Dateiname `capercailye-dach.pmtiles` ist im App-Build festgelegt (`VITE_PMTILES_PATH` im Dockerfile); das Gebiet `dach` in der Datei
+bestimmt auch, welche Haltestellendateien die App lädt (`BUSSTOPS_AREAS` in `web/src/config.ts`: de, ch, at).
 
 ### Rollback
 
@@ -177,16 +178,28 @@ Im Browser: <http://localhost:8080/>. Aufräumen: `docker compose -f compose.yam
 ## Updater
 
 Der Dienst `updater` baut jeden **Dienstag um 02:23 Uhr (Europe/Berlin)** die Kacheln für
-Deutschland neu (supercronic, `updater/crontab`) und tauscht sie ohne Ausfall in `live/` ein:
-OSM-Auszug von Geofabrik laden (nur wenn neuer, md5-geprüft), Kacheln mit Planetiler bauen,
-Bushaltestellen aus dem GTFS-Feed bauen, mit `updater/check.ts` prüfen, dann je Datei
-`mv` (atomar). Schlägt etwas fehl, bleibt `live/` unverändert. Begründungen: [../SPEC.md](../SPEC.md), Abschnitt 6.
+Deutschland, Österreich und die Schweiz (DACH) neu (supercronic, `updater/crontab`) und tauscht sie ohne Ausfall in `live/` ein:
+OSM-Auszug `dach-latest` von Geofabrik laden (nur wenn neuer, md5-geprüft), Kacheln mit Planetiler bauen
+(`capercailye-dach.pmtiles`), Bushaltestellen je Land bauen, alles mit `updater/check.ts` prüfen, dann je Datei
+`mv` (atomar). Schlägt Kachelbau oder Prüfung fehl, bleibt `live/` unverändert. Begründungen: [../SPEC.md](../SPEC.md), Abschnitt 6.
+Standardwerte (`PBF_URL`, `AREA`, `BUSSTOPS_COUNTRIES`, `MIN_FREE_GB`) stehen in `updater/update.sh`, nicht in `.env`;
+per Umgebung übersteuerbar, z. B. `AREA=de PBF_URL=…/germany-latest.osm.pbf BUSSTOPS_COUNTRIES=de`.
 
-**GTFS-Feed (Bushaltestellen):** Der Feed (gtfs.de) wird nur geladen, wenn in `work/gtfs/` noch keiner
-liegt oder der neueste älter ist als der letzte Fahrplanwechsel (15. Dezember). Die
-Haltestellen-Datei wird nur neu gebaut, wenn so ein Feed geladen wird oder `live/capercailye-busstops.pmtiles`
-fehlt; sonst steht im Log „Haltestellen: kein neuer Fahrplan, übersprungen“. Übersteuern mit
-`GTFS_REFRESH=1` (immer laden) oder `0` (nie laden); Standard ist `auto`.
+**Bushaltestellen je Land** (`BUSSTOPS_COUNTRIES`, Standard `de ch at`; je Land ein Profil `transit/countries/<land>.sh`):
+
+| Land | Quelle | Datei in `live/` | Neu gebaut, wenn |
+|---|---|---|---|
+| de | GTFS gtfs.de (`work/gtfs/de_full-JJJJMMTT`) | `capercailye-busstops.pmtiles` | neuer Feed fällig (s. u.) oder Datei fehlt |
+| ch | GTFS opentransportdata.swiss (`work/gtfs/ch-JJJJMMTT`) | `capercailye-busstops-ch.pmtiles` | neuer Feed fällig oder Datei fehlt |
+| at | OSM, aus dem DACH-Auszug (`OSM_PBF`, braucht `osmium`) | `capercailye-busstops-at.pmtiles` | Auszug neuer als die Datei oder Datei fehlt (also bei jedem neuen Auszug, ca. 2 min) |
+
+Die GTFS-Regel gilt je Land mit dessen Verzeichnispräfix: Der Feed wird nur geladen, wenn in `work/gtfs/` noch keiner
+liegt oder der neueste älter ist als der letzte Fahrplanwechsel (15. Dezember); sonst steht im Log „Haltestellen <land>: kein neuer
+Fahrplan, übersprungen“. Übersteuern mit `GTFS_REFRESH=1` (immer laden) oder `0` (nie laden); Standard ist `auto`. Von jedem Land bleibt
+nur der neueste Feed. Ein Fehler bei einem Land (Download, Bau) lässt dessen alte Datei in `live/` stehen und stoppt die anderen nicht; nur
+erfolgreich gebaute Dateien werden geprüft und getauscht. Der Schweizer Permalink enthält das Fahrplanjahr; `transit/countries/ch.sh` stellt
+es ab dem 15. Dezember selbst auf das Folgejahr (`timetable-<Jahr>-gtfs2020`). Ist der neue Datensatz dann noch nicht veröffentlicht, schlägt nur
+die Schweiz fehl (alte Datei bleibt) und der Lauf versucht es nächste Woche wieder.
 
 ### Rechte
 
@@ -204,7 +217,7 @@ docker compose --env-file /srv/capercailye/.env build updater
 docker compose --env-file /srv/capercailye/.env run --rm updater /opt/capercailye/update.sh
 ```
 
-Das lädt den Auszug (~4–5 GB) und den GTFS-Feed (~0,3 GB), baut alles und füllt `live/`. Läuft im Vordergrund
+Das lädt den Auszug (~6,3 GB) und die GTFS-Feeds (de ~0,3 GB, ch), baut alles und füllt `live/` (`capercailye-dach.pmtiles` und die drei `capercailye-busstops*.pmtiles`). Läuft im Vordergrund
 (Strg-C bricht ab, `live/` bleibt unberührt). Speicher beobachten, in einem zweiten Terminal:
 `docker stats` (Spalte MEM USAGE; Obergrenze `UPDATER_MEM_LIMIT`). Am Ende druckt das Skript eine Zusammenfassung mit
 Dauer und größtem Speicherverbrauch (RSS) je Schritt. Danach `deploy/deploy.sh`: der Updater läuft dann
@@ -221,9 +234,9 @@ dauerhaft und startet nach Zeitplan.
   Für einen anderen Auszug lässt sich z. B. `-e PBF_URL=… -e AREA=…` an `exec` anhängen (nur zum Testen).
 - **Rollback:** Die Vorgängerversion jeder getauschten Datei liegt in `work/prev/`. Zurück:
   ```sh
-  mv -f /srv/capercailye/work/prev/capercailye-de.pmtiles /srv/capercailye/live/capercailye-de.pmtiles
+  mv -f /srv/capercailye/work/prev/capercailye-dach.pmtiles /srv/capercailye/live/capercailye-dach.pmtiles
   ```
-  (gleich für `capercailye-busstops.pmtiles`; laufende Anfragen beenden sich auf dem alten Inode).
+  (gleich für `capercailye-busstops.pmtiles`, `-ch`, `-at`; laufende Anfragen beenden sich auf dem alten Inode).
 - **Fehler:** zeigen sich in `work/logs/` und daran, dass `live/` alt bleibt.
 - **Neues Image** (jeder `deploy.sh`-Lauf baut neu): Wird das Updater-Image dabei ersetzt, bricht ein
   gerade laufender Update-Lauf ab; `live/` bleibt unverändert.
@@ -235,7 +248,22 @@ dauerhaft und startet nach Zeitplan.
   Zu wenig Speicher: `JAVA_XMX` senken (z. B. 2g).
 - **CPU:** `UPDATER_CPUS=4` (`.env`) begrenzt den Container und setzt die Planetiler-Threads; der Lauf
   läuft mit `nice -n 10`. Mindestens einen Kern für nginx freilassen.
-- **Platte:** mindestens 60 GB frei auf der Platte von `DATA_ROOT` (`MIN_FREE_GB`; das Skript bricht sonst vor
-  dem Download ab): Auszug ~5 GB, Planetiler-Zwischendateien ~20–30 GB (nur während des Laufs), GTFS ~2,5 GB (Zip und entpackt),
-  Kacheln je ~5 GB für `live/` und `work/prev/`. `work/` und `live/` müssen auf demselben Dateisystem
+- **Platte:** mindestens 80 GB frei auf der Platte von `DATA_ROOT` (`MIN_FREE_GB`; das Skript bricht sonst vor
+  dem Download ab): Auszug ~6,3 GB, Planetiler-Zwischendateien ~16 GB (nur während des Laufs), neue Kacheln ~6 GB, dazu die
+  bisherige Datei in `live/` (~5,5 GB) und der Rollback-Stand in `work/prev/`, GTFS ~3 GB (Zip und entpackt, de und ch).
+  Spitze beim Umstieg von Deutschland auf DACH: zusätzlich die alten Dateien (s. „Umstieg von Deutschland auf DACH“). `work/` und `live/` müssen auf demselben Dateisystem
   liegen (Standard: ein Bind-Mount), sonst ist der Tausch nicht atomar.
+
+### Umstieg von Deutschland auf DACH (einmalig)
+
+Der Updater baut ab diesem Stand `capercailye-dach.pmtiles`; das Web-Image lädt diesen Namen (`VITE_PMTILES_PATH`). Ablauf auf dem Server:
+
+1. `deploy/deploy.sh` (baut beide Images neu; der Updater enthält jetzt `osmium-tool`).
+2. Einmal von Hand laufen lassen (`deploy/deploy.sh --update-now` oder siehe „Erster Lauf von Hand“), nicht bis Dienstag warten:
+   Bis `live/capercailye-dach.pmtiles` existiert, zeigt die neue App keine Karte. Es gibt keine Vorgänger-Datei zum Vergleich, die
+   Plausibilitätsprüfung (≥ 70 % der alten Größe, OSM-Stand) entfällt für diese erste Datei. Dauer: Download einige Minuten,
+   Kacheln voraussichtlich 2–3 Stunden (Deutschland allein: 80 min), Haltestellen de/ch/at je 2–4 min. Die Haltestellen-Dateien
+   `-ch` und `-at` entstehen dabei neu; `capercailye-busstops.pmtiles` (de) bleibt, solange der GTFS-Feed aktuell ist.
+3. Prüfen, dass in `live/` `capercailye-dach.pmtiles` und `capercailye-busstops{,-ch,-at}.pmtiles` liegen.
+4. Danach nicht mehr gebraucht (nichts davon löscht der Updater selbst): `work/germany-latest.osm.pbf`, `live/capercailye-de.pmtiles`
+   und `work/prev/capercailye-de.pmtiles`. Vor dem Löschen sicherstellen, dass die App die DACH-Karte zeigt.
