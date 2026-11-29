@@ -35,12 +35,19 @@ auf, `/app/data/` gibt es deshalb nur im Dev-Server. Der Dev-Server liefert `/ap
 dem Verzeichnis `CAPERCAILYE_DATA` mit Range-Requests (206) aus (`/app/data/*`). Der Wert kommt aus der Umgebung
 (`CAPERCAILYE_DATA=/pfad bun run dev`) oder aus der gitignorten Datei `web/.env.local`; Standard ist
 `~/.local/share/capercailye`. Erwartet wird die Datei aus `PMTILES_PATH` in `src/config.ts` (Standard `capercailye-rp.pmtiles`) (Schema:
-`../tiles/SCHEMA.md`). Optional ist `capercailye-busstops.pmtiles` (GTFS-Bushaltestellen aus
-`../transit/`, Layer `bus_stop`, Attribute `name`, `sat`, `sun`, `min`, Zoom 10–14, SPEC.md 5):
-`src/data.ts` prüft beim Start per Range-Request auf die PMTiles-Kennung; fehlt die Datei, wird
-weder Quelle noch Gruppe `busstops` in den Stil aufgenommen (sonst würde MapLibre nie `idle`
-melden und Platzierung und Export hingen), und der Schalter „Bushaltestellen“ ist deaktiviert.
-Die Quellenangabe der Haltestellen steht als `BUSSTOPS_CREDIT` in `src/config.ts` (Datenstand siehe „Modi, Legende, Datenstand“).
+`../tiles/SCHEMA.md`). Optional sind die Haltestellendateien je Land (aus `../transit/`, Layer `bus_stop`,
+Zoom 10–14, SPEC.md 5): `capercailye-busstops.pmtiles` (de), `capercailye-busstops-ch.pmtiles` (GTFS, Attribute
+`name`, `sat`, `sun`, `min`) und `capercailye-busstops-at.pmtiles` (aus OSM: `src="osm"`, ohne `sat`/`sun`/`min`, `name` kann fehlen).
+Welche Dateien die App lädt, hängt vom Gebiet ab (`BUSSTOPS_AREAS` in `src/config.ts`, Schlüssel = `<gebiet>` aus
+`capercailye-<gebiet>.pmtiles`): `dach` lädt de, ch und at; alle anderen Gebiete (`de`, `bw`, `rp`) nur die deutsche Datei.
+`src/data.ts` (`probeFiles`) prüft jede Datei einzeln beim Start per Range-Request auf die PMTiles-Kennung; eine fehlende
+Datei wird ausgelassen (keine Quelle, keine Ebene; sonst würde MapLibre nie `idle` melden und Platzierung und Export
+hingen). Je vorhandener Datei gibt es eine Quelle (`busstops`, `busstops-ch`, `busstops-at`) und eine gleich aussehende
+Ebene (`busstops-main`, `busstops-ch-main`, `busstops-at-main`) in der Gruppe `busstops`; **ein** Schalter „Bushaltestellen“
+steuert alle (deaktiviert, wenn keine Datei vorhanden ist). Gezeigt wird jeder Punkt der Datei (die Auswahl, bei GTFS
+„≥ 4 Abfahrten“, geschieht beim Bau der Datei); Namen werden nicht beschriftet, Haltestellen ohne `name` brauchen also keinen
+Sonderfall. Platzierung und PDF-Export nehmen die Haltestellen aller Ebenen mit. Die Quellenangaben je Land stehen in
+`busstopsCredits` in `src/config.ts` (Datenstand siehe „Modi, Legende, Datenstand“).
 
 ### Build-Variablen (Deployment)
 
@@ -549,7 +556,10 @@ liegen unter `/_astro/` (der MapLibre-Worker `.mjs` auch).
   - **OSM:** `planetiler:osm:osmosisreplicationtime` aus den PMTiles-Metadaten
     (`pmtilesMetadata` in `src/data.ts`, `new PMTiles(url).getMetadata()`; kein Tile-Neubau).
   - **GTFS:** `transit/build.sh` schreibt `feed_date=YYYY-MM-DD` (aus dem Feed-Verzeichnis
-    `de_full-YYYYMMDD`) in die Beschreibung der Busstops-Datei; die App liest es per Regex.
+    `de_full-YYYYMMDD`) in die Beschreibung der Busstops-Datei; die App liest es per Regex. Für Länder
+    aus OSM (`at`) ist es der Replikationszeitstempel des OSM-Auszugs. Die Haltestellen-Quellen gibt es je Land
+    (`busstopsCredits` in `src/config.ts`: de, ch, at); angezeigt werden nur die Länder der tatsächlich
+    geladenen Dateien (`busstopsCountries` in `buildCredits`, Stand je Land aus `gtfsStand` der jeweiligen Datei, `busstopsStands`).
   - **Relief:** Mapterhorn liefert keinen abfragbaren Datenstand, deshalb steht das Jahr
     **statisch** je Gebiet in `RELIEF_CREDITS` (`src/config.ts`; Herkunft: `access_year` in
     `attribution.json`, abgerufen 2026-11-14). Unbekanntes Gebiet: ohne Stand.

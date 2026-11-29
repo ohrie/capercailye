@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { busstopsCredit, osmCredit, reliefCredit, reliefCredits } from "./config";
+import { busstopsCredit, busstopsCredits, osmCredit, reliefCredit, reliefCredits } from "./config";
 import {
   buildCredits,
   creditHtml,
@@ -110,6 +110,46 @@ describe("credits (de)", () => {
       ].join(" · "),
     );
     expect(withDates.line).toContain("bearbeitet");
+  });
+
+  test("bus stop credits follow the countries of the loaded files", () => {
+    // Default: only the German file is loaded; no CH or AT credit.
+    const base = buildCredits({ host: "example.org", locale: de });
+    expect(base.busstops).not.toContain("opentransportdata");
+    expect(base.line).not.toContain("opentransportdata");
+
+    const all = buildCredits({
+      gtfs: "07.11.2026",
+      busstopsStands: { ch: "18.11.2026", at: "18.11.2026" },
+      busstopsCountries: ["de", "ch", "at"],
+      host: "example.org",
+      locale: de,
+    });
+    expect(all.sidebar.map(partText)).toEqual([
+      "© OpenStreetMap-Mitwirkende (ODbL)",
+      partText(all.sidebar[1]!),
+      "Fahrplandaten: DELFI e.V. / gtfs.de, ausgewertet (CC BY 4.0, Stand 07.11.2026)",
+      "Fahrplandaten: opentransportdata.swiss, ausgewertet (Stand 18.11.2026)",
+      "Haltestellen Österreich: © OpenStreetMap-Mitwirkende (ODbL, Stand 18.11.2026)",
+      "Suche: Photon (komoot)",
+    ]);
+    expect(all.busstops).toContain("Fahrplandaten: opentransportdata.swiss, ausgewertet</a>");
+    expect(all.busstops).toContain('href="https://www.openstreetmap.org/copyright"');
+    // PDF: CH short form with the source URL and the change note; AT is covered by the OSM text.
+    expect(all.line).toBe(
+      [
+        "© OpenStreetMap-Mitwirkende (ODbL), openstreetmap.org/copyright",
+        creditPrint(RELIEF_CREDIT),
+        "Fahrplandaten: DELFI/gtfs.de, ausgewertet (CC BY 4.0)",
+        "Fahrplandaten: opentransportdata.swiss, ausgewertet",
+        "Lizenzen: example.org/quellen",
+      ].join(" · "),
+    );
+    expect(busstopsCredits(de).at.license).toBe("ODbL");
+    // Only Austria: no empty entry on the PDF margin.
+    const at = buildCredits({ busstopsCountries: ["at"], locale: de });
+    expect(at.line).not.toContain(" ·  · ");
+    expect(at.line.endsWith(" · ")).toBe(false);
   });
 
   test("without a host the pointer to the sources page is left out", () => {

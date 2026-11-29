@@ -9,13 +9,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./app.css";
 import {
   appUrl,
-  BUSSTOPS_PMTILES_PATH,
+  BUSSTOPS_AREA_COUNTRIES,
+  BUSSTOPS_FILES,
   INITIAL_CENTER,
   INITIAL_ZOOM,
   PMTILES_PATH,
 } from "./config";
 import { buildCredits, gtfsStand, osmStand } from "./credits";
-import { pmtilesExists, pmtilesMetadata } from "./data";
+import { pmtilesMetadata, probeFiles } from "./data";
 import { areaForTrack, initGpxDrop, parseGpx, readGpxFile, type TrackResult } from "./gpx";
 import { installIcons } from "./icons";
 import { formatNumber } from "./i18n";
@@ -64,22 +65,34 @@ import { computeWaymarks, WaymarkController } from "./waymarks";
 
 setupMapLibre();
 
-// The GTFS bus stop file is optional: without it no source is added, and the app (placement, PDF
-// export) works as before, only without bus stops. Probed once; the export reuses the result.
-// The data dates of OSM and GTFS come from the PMTiles metadata, read in parallel with the probe.
+// The bus stop files (one per country of the area, see BUSSTOPS_AREAS) are optional: a missing
+// one is not added as a source, and the app (placement, PDF export) works as before, only without
+// those bus stops. Probed once per file; the export reuses the result. The data dates of OSM and
+// the bus stops come from the PMTiles metadata, read in parallel with the probe.
 const pmtilesUrl = appUrl(PMTILES_PATH);
-const busstopsUrl = appUrl(BUSSTOPS_PMTILES_PATH);
-const [busstopsAvailable, osmMeta, busstopsMeta] = await Promise.all([
-  pmtilesExists(busstopsUrl),
+const [osmMeta, busstopFiles] = await Promise.all([
   pmtilesMetadata(pmtilesUrl),
-  pmtilesMetadata(busstopsUrl),
+  probeFiles(
+    BUSSTOPS_AREA_COUNTRIES.map((country) => ({ country, url: appUrl(BUSSTOPS_FILES[country]) })),
+  ),
 ]);
-if (!busstopsAvailable) console.info(`No bus stop file (${BUSSTOPS_PMTILES_PATH}).`);
+const busstopsCountries = busstopFiles.map((f) => f.country);
+const busstopsAvailable = busstopsCountries.length > 0;
+for (const c of BUSSTOPS_AREA_COUNTRIES) {
+  if (!busstopsCountries.includes(c)) console.info(`No bus stop file (${BUSSTOPS_FILES[c]}).`);
+}
 
 /** Source credits, built once: map attribution and sidebar with data dates, PDF line without. */
 const credits = buildCredits({
   osm: osmStand(osmMeta),
-  gtfs: busstopsAvailable ? gtfsStand(busstopsMeta) : undefined,
+  // Only the countries of the files actually loaded, each with the date of its own file.
+  busstopsCountries,
+  busstopsStands: Object.fromEntries(
+    busstopFiles.flatMap((f) => {
+      const stand = gtfsStand(f.meta);
+      return stand ? [[f.country, stand]] : [];
+    }),
+  ),
   busstopsAvailable,
   // The PDF line points to <host>/quellen; the domain is not hard-coded in the app.
   host: window.location.host,
@@ -88,7 +101,7 @@ const credits = buildCredits({
 function currentStyle(waymarks?: FeatureCollection) {
   return buildStyle({
     pmtilesUrl,
-    busstopsUrl: busstopsAvailable ? busstopsUrl : undefined,
+    busstopsUrls: Object.fromEntries(busstopFiles.map((f) => [f.country, f.url])),
     glyphsUrl: `${appUrl("fonts/")}{fontstack}/{range}.pbf`,
     relief: reliefUrls(),
     credits,

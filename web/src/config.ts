@@ -15,10 +15,40 @@ export const PMTILES_PATH: string =
   import.meta.env?.VITE_PMTILES_PATH ?? "data/capercailye-rp.pmtiles";
 
 /**
- * Bus stops from GTFS (SPEC.md 5), a second small PMTiles file next to the OSM one
- * (layer `bus_stop`, zoom 10-14). Optional: without the file the app runs without bus stops.
+ * Bus stop files exist per country (transit/build.sh, layer `bus_stop`, zoom 10-14): GTFS for
+ * de and ch, OSM for at (no `sat`/`sun`/`min`, `src` = "osm"). All are optional: a missing file is
+ * left out and the app runs without it (SPEC.md 5).
  */
-export const BUSSTOPS_PMTILES_PATH = "data/capercailye-busstops.pmtiles";
+export type BusstopsCountry = "de" | "ch" | "at";
+
+/** PMTiles file of each country, relative to the app base. */
+export const BUSSTOPS_FILES: Record<BusstopsCountry, string> = {
+  de: "data/capercailye-busstops.pmtiles",
+  ch: "data/capercailye-busstops-ch.pmtiles",
+  at: "data/capercailye-busstops-at.pmtiles",
+};
+
+/**
+ * Countries whose bus stop files belong to a map area (key = `<area>` of `capercailye-<area>.pmtiles`).
+ * Areas not listed use `BUSSTOPS_DEFAULT_COUNTRIES`. A new country: file above, entry here, credit in
+ * `busstopsCredits`.
+ */
+export const BUSSTOPS_AREAS: Record<string, BusstopsCountry[]> = {
+  dach: ["de", "ch", "at"],
+};
+/** Areas without an entry (de, bw, rp ...): the German file only. */
+export const BUSSTOPS_DEFAULT_COUNTRIES: BusstopsCountry[] = ["de"];
+
+/** Countries whose bus stop files the app tries to load for `area`. */
+export function busstopsCountriesFor(area: string): BusstopsCountry[] {
+  return BUSSTOPS_AREAS[area] ?? BUSSTOPS_DEFAULT_COUNTRIES;
+}
+
+/**
+ * Default of the credits when no list is passed. The app passes the countries of the files it
+ * actually loaded: the credit must not name data that is not shown.
+ */
+export const BUSSTOPS_COUNTRIES: BusstopsCountry[] = BUSSTOPS_DEFAULT_COUNTRIES;
 
 /** Mapterhorn terrain tiles (Terrarium-encoded WebP, 512 px). */
 export const DEM_TILES = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";
@@ -68,14 +98,37 @@ export function osmCredit(locale?: Locale): SourceCredit {
   };
 }
 
-/** Only stops with at least 4 departures on Saturday and Sunday are kept (transit/README.md). */
-export function busstopsCredit(locale?: Locale): SourceCredit {
+/**
+ * Bus stop credits per country. Only stops with at least 4 departures on Saturday and Sunday are
+ * kept (transit/README.md), hence "analysed" where the licence asks for a note on changes (de: CC BY).
+ * ch: the terms of use of opentransportdata.swiss only ask for the source URL. at: OSM data, the
+ * OSM credit of the map already stands on the PDF margin, so `print` is empty there.
+ */
+export function busstopsCredits(locale?: Locale): Record<BusstopsCountry, SourceCredit> {
   return {
-    name: m.credit_busstops_name({}, { locale }),
-    license: "CC BY 4.0",
-    href: SOURCES_PATH,
-    print: m.credit_busstops_print({}, { locale }),
+    de: {
+      name: m.credit_busstops_name({}, { locale }),
+      license: "CC BY 4.0",
+      href: SOURCES_PATH,
+      print: m.credit_busstops_print({}, { locale }),
+    },
+    ch: {
+      name: m.credit_busstops_ch_name({}, { locale }),
+      href: SOURCES_PATH,
+      print: m.credit_busstops_ch_print({}, { locale }),
+    },
+    at: {
+      name: m.credit_busstops_at_name({}, { locale }),
+      license: "ODbL",
+      href: OSM_COPYRIGHT_URL,
+      print: "",
+    },
   };
+}
+
+/** The German bus stop credit (the default file). */
+export function busstopsCredit(locale?: Locale): SourceCredit {
+  return busstopsCredits(locale).de;
 }
 
 /**
@@ -126,6 +179,9 @@ export function reliefCredits(locale?: Locale): Record<string, SourceCredit> {
 
 /** Area key of the loaded PMTiles file, e.g. "rp" for data/capercailye-rp.pmtiles. */
 export const AREA = /capercailye-([^/]+)\.pmtiles$/.exec(PMTILES_PATH)?.[1] ?? "";
+
+/** Bus stop countries to load for the loaded area. */
+export const BUSSTOPS_AREA_COUNTRIES = busstopsCountriesFor(AREA);
 
 /** Relief credit for the loaded area; unknown areas point to Mapterhorn's full source list, no date. */
 export function reliefCredit(locale?: Locale): SourceCredit {

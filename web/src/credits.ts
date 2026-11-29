@@ -5,7 +5,9 @@
 // margin carries the same sources without a date (`line`, by decision), with the OSM copyright
 // URL and a pointer to the sources page as text (a printed page has no links).
 import {
-  busstopsCredit,
+  BUSSTOPS_COUNTRIES,
+  type BusstopsCountry,
+  busstopsCredits,
   osmCredit,
   reliefCredit,
   searchAttribution,
@@ -43,7 +45,10 @@ export function osmStand(meta: unknown, locale?: Locale): string | undefined {
   return typeof value === "string" ? formatStand(value, locale) : undefined;
 }
 
-/** Feed date of the bus stop file from the PMTiles metadata (description), formatted. */
+/**
+ * Data date of a bus stop file from the PMTiles metadata (description), formatted: the GTFS feed
+ * (de, ch) or the OSM extract (at) that transit/build.sh wrote as `feed_date=`.
+ */
 export function gtfsStand(meta: unknown, locale?: Locale): string | undefined {
   const description = record(meta).description;
   const match = typeof description === "string" ? GTFS_FEED_DATE.exec(description) : null;
@@ -122,8 +127,15 @@ export interface CreditInput {
   /** Formatted data dates (see osmStand, gtfsStand). */
   osm?: string;
   gtfs?: string;
+  /** Data dates of the other countries' bus stop files (de: `gtfs`). */
+  busstopsStands?: Partial<Record<BusstopsCountry, string>>;
   /** Without the bus stop file the source is not credited (default true). */
   busstopsAvailable?: boolean;
+  /**
+   * Countries of the bus stop files actually loaded (default `BUSSTOPS_COUNTRIES`); each one is
+   * credited, no other (the credit must not name data that is not shown).
+   */
+  busstopsCountries?: BusstopsCountry[];
   relief?: SourceCredit;
   /** Language of the texts; default: the active locale. Pass `relief` in the same language. */
   locale?: Locale;
@@ -137,22 +149,28 @@ export interface CreditInput {
 export function buildCredits(input: CreditInput = {}): Credits {
   const locale = input.locale;
   const osm = osmCredit(locale);
-  const busstops = busstopsCredit(locale);
+  const all = busstopsCredits(locale);
+  const countries = input.busstopsCountries ?? BUSSTOPS_COUNTRIES;
+  const stands: Partial<Record<BusstopsCountry, string>> = {
+    de: input.gtfs,
+    ...input.busstopsStands,
+  };
+  const busstops = countries.map((c) => ({ credit: all[c], stand: stands[c] }));
   const relief = input.relief ?? reliefCredit(locale);
   const withBusstops = input.busstopsAvailable ?? true;
   const site = [
     creditPart(osm, input.osm, locale),
     creditPart(relief, relief.stand, locale),
-    ...(withBusstops ? [creditPart(busstops, input.gtfs, locale)] : []),
+    ...(withBusstops ? busstops.map((b) => creditPart(b.credit, b.stand, locale)) : []),
   ];
   return {
     osm: creditHtml(osm, input.osm, locale),
     relief: creditHtml(relief, relief.stand, locale),
-    busstops: creditHtml(busstops, input.gtfs, locale),
+    busstops: busstops.map((b) => creditHtml(b.credit, b.stand, locale)).join(" · "),
     line: [
       creditPrint(osm, locale),
       creditPrint(relief, locale),
-      ...(withBusstops ? [creditPrint(busstops, locale)] : []),
+      ...(withBusstops ? busstops.map((b) => creditPrint(b.credit, locale)).filter(Boolean) : []),
       ...(input.host
         ? [
             m.credit_licences_pointer(

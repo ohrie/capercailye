@@ -45,7 +45,7 @@ Nicht neu verhandeln, solange der Nutzer sie nicht ausdrücklich öffnet.
 | Wegzeichen | `osmc:symbol` wird in der App aus SVG gezeichnet (Parser + Formen portiert aus `mueschel/OsmcToSVG`, CC0); jedes Zeichen einzeln, von der App entlang der Wege gesetzt; Rückfallkette `ref`+`colour` → `ref` → Namenskürzel | Echte Zeichen statt Ersatz, auflösungsunabhängig. Waymarked Trails (GPL-3.0) dient nur als Verhaltensreferenz, kein Code/SVG von dort übernommen (Lizenz MIT). |
 | Verschachtelte Routen | Das spezifischste Zeichen gewinnt (Kind-Zeichen vor Elternzeichen desselben Netzes), Regeln in `tiles/SCHEMA.md` | Entspricht dem, was vor Ort angebracht ist. |
 | Wegzeichen und Schalter | Kein eigener Schalter; Zeichen gehören zur Route und folgen „Wanderrouten“ plus Netz-Schalter | Nie ein Zeichen auf nicht gezeichneter Hinterlegung. |
-| Bushaltestellen | Aus dem deutschlandweiten GTFS-Feed (gtfs.de, DELFI e.V., CC BY 4.0), nicht aus OSM; eigene PMTiles-Datei; nur Haltestellen mit ≥ 4 Abfahrten am Samstag **und** Sonntag | Nur Haltestellen mit brauchbarem Angebot; OSM kennt Takt nicht. Das OSM-Schema enthält kein `bus_stop`. |
+| Bushaltestellen | Aus dem deutschlandweiten GTFS-Feed (gtfs.de, DELFI e.V., CC BY 4.0), nicht aus OSM; eigene PMTiles-Datei je Land (de, ch GTFS; at aus OSM, siehe `transit/README.md`); nur Haltestellen mit ≥ 4 Abfahrten am Samstag **und** Sonntag (GTFS) | Nur Haltestellen mit brauchbarem Angebot; OSM kennt Takt nicht. Das OSM-Schema enthält kein `bus_stop`. |
 | Farbpalette | Eine Palette aus `web/src/style/palette.ts` für Karte, App und Landingpage; einziger Akzent `#be2230` (Routenrot); GPX magenta `#d4007f`; nur helles Schema | Papier-Look wie die gedruckte Karte. |
 | Landingpage | Statisch (Astro-Seite in `web/src/pages/`, HTML + CSS, ein winziges Skript), Englisch (`/`) und Deutsch (`/de/`), App unter `/app/` | Landingpage, Rechtsseiten und App teilen sich Layout, Head und Build; SEO. |
 | Deployment | Ein nginx-Container hinter Traefik, Landingpage `/`, App `/app/`, Tiles `/app/data/`; Deploy per `scp` vom Entwicklungsrechner, Images werden auf dem Server gebaut, keine Registry, kein CI; wöchentlicher Updater-Container | Klein und reproduzierbar; Tiles sind jederzeit neu erzeugbar, deshalb kein Backup. Details 6. |
@@ -216,7 +216,10 @@ Credit-Texte gehören zur Lizenzprüfung und werden nicht ohne Abstimmung umform
 - **Relief** (Mapterhorn, DGM der Länder, je Land dl-de/by-2-0, CC BY 4.0 oder dl-de/zero-2-0): der Credit nennt
   „bearbeitet“ (Schummerung und Höhenlinien sind berechnet) und verlinkt auf die Lizenzseite.
 - **Haltestellen** (DELFI e.V./gtfs.de, CC BY 4.0): „ausgewertet“ (nur Haltestellen mit ≥ 4 Abfahrten am Samstag
-  und Sonntag), Link auf die Lizenzseite.
+  und Sonntag), Link auf die Lizenzseite. Schweiz (opentransportdata.swiss; Nutzungsbedingungen: nur die Quelle
+  nennen): „Fahrplandaten: opentransportdata.swiss, ausgewertet“, ohne Lizenz. Österreich (OSM, ODbL): „Haltestellen
+  Österreich: © OpenStreetMap-Mitwirkende“ mit Stand; im PDF deckt der OSM-Text es ab. Die App nennt nur die
+  Länder, deren Haltestellendatei sie tatsächlich lädt (je Gebiet `BUSSTOPS_AREAS` in `config.ts`: `dach` de, ch, at; sonst nur de).
 - **Lizenzseite** `web/src/pages/quellen/` (`/quellen/`, deutsch, noindex, nicht in der Sitemap wie Impressum/Datenschutz):
   Quellen mit Lizenz-URLs, Tabelle der deutschen Relief-Hersteller je Land (wörtlich aus
   `download.mapterhorn.com/attribution.json`, abgerufen 2026-11-15; 17 Einträge, Baden-Württemberg hat zwei),
@@ -285,7 +288,7 @@ Nicht ohne neuen Auftrag bauen:
   Höhenlinien-Schwellen nach Kachelzoom (z13/14: 10 m / Zähllinie 50 m; z12: 20/100; z11: 50/250).
 - **Gebietswahl in der App:** nur ein PMTiles-Gebiet je Build (`VITE_PMTILES_PATH`, Standard
   `data/capercailye-rp.pmtiles`, Startansicht Dahn); keine Umschaltung zur Laufzeit. Die App liegt fest unter `/app/`
-  (`APP_BASE` in `config.ts`). Fehlende Busstops-Datei: App läuft ohne.
+  (`APP_BASE` in `config.ts`). Haltestellendateien je Land (`BUSSTOPS_AREAS`); eine fehlende Datei wird ausgelassen, die App läuft ohne sie.
 
 ## 6. Deployment und Betrieb
 

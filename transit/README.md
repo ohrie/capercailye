@@ -196,6 +196,11 @@ Haltestelle ohne Region, keine Lücke oder Doppelung an den Landesgrenzen, auch 
 Quelle und Quellenangabe: OpenStreetMap, ODbL; Pflicht ist nur die Namensnennung. Vorschlag für den Blattrand: **© OpenStreetMap-Mitwirkende**
 (steht ohnehin als Kartengrundlage dort).
 
+Stand: `build.sh` setzt für OSM-Profile ohne GTFS `feed_date=YYYY-MM-DD` in die Beschreibung aus `osmosis_replication_timestamp` im
+PBF-Kopf (`osmium fileinfo -g header.option.osmosis_replication_timestamp`): der Datenstand des Auszugs, nicht das Downloaddatum (die
+Datei kann später geladen oder umkopiert sein). Fehlt der Zeitstempel, entfällt `-N` wie bei GTFS. Gemischte Profile behalten den
+GTFS-Stand. Österreich (DACH-Extrakt vom 2026-11-19): `feed_date=2026-11-18`.
+
 ## Neues Land hinzufügen
 
 - **OSM-only (z. B. `fr`):** nur `transit/countries/fr.sh` (ohne Kernänderung): `SUFFIX="-fr"`, `ATTR`, `OSM_ISO="FR"`,

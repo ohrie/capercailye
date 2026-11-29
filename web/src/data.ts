@@ -42,3 +42,25 @@ export async function pmtilesMetadata(url: string): Promise<unknown> {
     return undefined;
   }
 }
+
+/** An optional per-country file that exists, with its metadata. */
+export interface ProbedFile<K extends string> {
+  country: K;
+  url: string;
+  meta: unknown;
+}
+
+/**
+ * Checks every file on its own (`pmtilesExists`) and reads the metadata of those that exist;
+ * missing files are left out (the order of `files` is kept).
+ */
+export async function probeFiles<K extends string>(
+  files: readonly { country: K; url: string }[],
+): Promise<ProbedFile<K>[]> {
+  const probed = await Promise.all(
+    files.map(async (f) =>
+      (await pmtilesExists(f.url)) ? { ...f, meta: await pmtilesMetadata(f.url) } : undefined,
+    ),
+  );
+  return probed.filter((f): f is ProbedFile<K> => f !== undefined);
+}

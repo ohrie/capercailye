@@ -81,6 +81,12 @@ if [[ $USE_OSM -eq 1 ]]; then
   osmium export "$T/bound.osm.pbf" -f geojson --geometry-types=polygon --overwrite -o "$T/boundaries.geojson" >&2
   osmium tags-filter "$T/raw.osm.pbf" -o "$T/stops.osm.pbf" --overwrite nwr/highway=bus_stop nwr/public_transport=platform,stop_position >&2
   osmium export "$T/stops.osm.pbf" -f geojsonseq --geometry-types=point,linestring,polygon --add-unique-id=type_id --overwrite -o "$T/stops.geojsonseq" >&2
+  # Stand des OSM-Auszugs (Replikationszeitstempel im PBF-Kopf, also Datenstand und nicht Downloaddatum) fuer die Quellenangabe;
+  # bei gemischten Profilen gilt der GTFS-Stand (FEED_DATE schon gesetzt). Fehlt der Zeitstempel, entfaellt der Stand.
+  if [[ -z "$FEED_DATE" ]]; then
+    osm_ts="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_PBF" 2>/dev/null || true)"
+    [[ "$osm_ts" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})T ]] && FEED_DATE="${BASH_REMATCH[1]}"
+  fi
   OSM_ARGS=(--boundaries "$T/boundaries.geojson" --stops "$T/stops.geojsonseq" --iso "$OSM_ISO" --region-level "${OSM_REGION_LEVEL:-4}")
   if [[ $USE_GTFS -eq 1 ]]; then
     bun "$SCRIPT_DIR/osmstops.ts" "${OSM_ARGS[@]}" --gtfs-regions "$(IFS=,; echo "${GTFS_REGIONS[*]}")" \
@@ -100,7 +106,7 @@ if [[ $USE_GTFS -eq 1 ]]; then
   fi
 fi
 
-# Beschreibung (tippecanoe -N) mit dem Stand; die App liest `feed_date=YYYY-MM-DD` daraus.
+# Beschreibung (tippecanoe -N) mit dem Stand (GTFS: Feed, OSM: Replikationszeitstempel des Auszugs); die App liest `feed_date=YYYY-MM-DD` daraus.
 DESC_ARGS=()
 [[ -n "$FEED_DATE" ]] && DESC_ARGS=(-N "capercailye bus stops; feed_date=$FEED_DATE")
 

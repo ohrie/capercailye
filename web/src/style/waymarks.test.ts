@@ -22,7 +22,7 @@ const RELIEF = { dem: "dem-shared://{z}/{x}/{y}", contours: "dem-contour://{z}/{
 const base = (extra: Partial<Parameters<typeof buildStyle>[0]> = {}) =>
   buildStyle({
     pmtilesUrl: "https://example.invalid/x.pmtiles",
-    busstopsUrl: "https://example.invalid/busstops.pmtiles",
+    busstopsUrls: { de: "https://example.invalid/busstops.pmtiles" },
     glyphsUrl: "https://example.invalid/{fontstack}/{range}.pbf",
     relief: RELIEF,
     visibility: defaultVisibility(),

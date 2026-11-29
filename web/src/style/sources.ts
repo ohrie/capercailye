@@ -1,10 +1,18 @@
 import type { Map as MapLibreMap, VectorTileSource } from "maplibre-gl";
 import type { SourceSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { FeatureCollection } from "geojson";
-import { DEM_MAXZOOM } from "../config";
+import { type BusstopsCountry, DEM_MAXZOOM } from "../config";
 
 export const OSM_SOURCE = "osm";
+/** Bus stop source of the German file; the other countries are `busstops-<country>`. */
 export const BUSSTOPS_SOURCE = "busstops";
+export const BUSSTOP_COUNTRIES: readonly BusstopsCountry[] = ["de", "ch", "at"];
+/** Source id of a country's bus stop file (de keeps the original id). */
+export function busstopsSourceId(country: BusstopsCountry): string {
+  return country === "de" ? BUSSTOPS_SOURCE : `${BUSSTOPS_SOURCE}-${country}`;
+}
+/** Every possible bus stop source id (the style holds those whose file exists). */
+export const BUSSTOPS_SOURCES: readonly string[] = BUSSTOP_COUNTRIES.map(busstopsSourceId);
 export const DEM_SOURCE = "dem";
 export const CONTOUR_SOURCE = "contours";
 /** The loaded GPX track (GeoJSON); always part of the style, empty without a track. */
@@ -64,7 +72,7 @@ export function osmSource(pmtilesUrl: string, credit: string): SourceSpecificati
   };
 }
 
-/** GTFS bus stops (separate PMTiles file, layer `bus_stop`). */
+/** Bus stops of one country (separate PMTiles file, layer `bus_stop`). */
 export function busstopsSource(pmtilesUrl: string, credit: string): SourceSpecification {
   return {
     type: "vector",
@@ -116,8 +124,9 @@ export function applyVectorTileZoom(
     const osm = map.getSource<VectorTileSource>(OSM_SOURCE);
     if (!osm) return false;
     const round = mode === "round";
-    // The bus stop source (if the style has one) follows the OSM source's tile zoom.
-    for (const src of [osm, map.getSource<VectorTileSource>(BUSSTOPS_SOURCE)]) {
+    // The bus stop sources (those the style has) follow the OSM source's tile zoom.
+    const sources = [osm, ...BUSSTOPS_SOURCES.map((id) => map.getSource<VectorTileSource>(id))];
+    for (const src of sources) {
       if (src && (src as { roundZoom?: boolean }).roundZoom !== round) {
         (src as { roundZoom?: boolean }).roundZoom = round;
         map.triggerRepaint();

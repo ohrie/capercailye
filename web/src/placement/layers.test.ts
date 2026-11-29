@@ -5,6 +5,7 @@ import { buildStyle, defaultVisibility } from "../style";
 import {
   BUSSTOP_PRIORITY,
   busstopLayers,
+  busstopLayersAll,
   POI_CATEGORIES,
   poiCategoryLayers,
   PRIORITY,
@@ -24,7 +25,7 @@ import { managedLayers, PLACEMENT_SOURCE, withPlacementLayers } from "./layers";
 const base = () =>
   buildStyle({
     pmtilesUrl: "https://example.invalid/x.pmtiles",
-    busstopsUrl: "https://example.invalid/busstops.pmtiles",
+    busstopsUrls: { de: "https://example.invalid/busstops.pmtiles" },
     glyphsUrl: "https://example.invalid/{fontstack}/{range}.pbf",
     relief: { dem: "dem-shared://{z}/{x}/{y}", contours: "dem-contour://{z}/{x}/{y}?test" },
     visibility: defaultVisibility(),
@@ -136,7 +137,7 @@ describe("withPlacementLayers", () => {
     // Same toggle as the other clones: off with the group.
     const hidden = buildStyle({
       pmtilesUrl: "https://example.invalid/x.pmtiles",
-      busstopsUrl: "https://example.invalid/busstops.pmtiles",
+      busstopsUrls: { de: "https://example.invalid/busstops.pmtiles" },
       glyphsUrl: "https://example.invalid/{fontstack}/{range}.pbf",
       relief: { dem: "dem-shared://{z}/{x}/{y}", contours: "dem-contour://{z}/{x}/{y}?test" },
       visibility: { ...defaultVisibility(), busstops: false },
@@ -238,6 +239,26 @@ describe("bus stops", () => {
     id,
     properties: { name, sat: 6, sun: 5, min: 5 },
     lngLat,
+  });
+
+  test("every country file has its own layer; stops without name, sat, sun, min are candidates", () => {
+    const layers = managedLayers(busstopLayersAll());
+    expect(layers.map((l) => l.id)).toEqual([
+      "busstops-main",
+      "busstops-ch-main",
+      "busstops-at-main",
+    ]);
+    const osmStop: SourceFeature = { properties: { src: "osm" }, lngLat: [16.37, 48.21] };
+    const at = layers[2]!;
+    const cands = evaluateLayer(at, [osmStop, stop("Karlsplatz", [16.38, 48.2])], 12.95);
+    expect(cands).toHaveLength(2);
+    for (const c of cands) {
+      expect(c.layer.id).toBe("busstops-at-main");
+      expect(c.item.priority).toBe(BUSSTOP_PRIORITY);
+    }
+    // Same coordinate in two files stays two candidates (layer id is part of the identity).
+    const both = [layers[0]!, at].flatMap((l) => evaluateLayer(l, [osmStop], 12.95));
+    expect(new Set(both.map((c) => c.item.id)).size).toBe(2);
   });
 
   test("priority sits between railway halts and huts, above every restaurant", () => {

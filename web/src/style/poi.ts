@@ -50,7 +50,7 @@ import {
   UNNAMED_GUIDEPOST_PRIORITY,
 } from "./hierarchy";
 import { iconSizeByScale } from "./sizes";
-import { BUSSTOPS_SOURCE, OSM_SOURCE } from "./sources";
+import { BUSSTOP_COUNTRIES, BUSSTOPS_SOURCE, busstopsSourceId, OSM_SOURCE } from "./sources";
 import { mm, pt } from "./units";
 
 /** Layer metadata: icons of this layer are never dropped at print scale (src/placement). */
@@ -452,16 +452,20 @@ export function viewpointLayers(): LayerSpecification[] {
 }
 
 /**
- * GTFS bus stops (group "busstops", own source `busstops`, tile layer `bus_stop`: `name`, `sat`,
- * `sun`, `min`; every stop in the file is shown). The layer takes part in the print placement
- * like the pictograms: the symbol never drops out. Stop names are not shown (user decision).
+ * Bus stops (group "busstops"): one layer per country file (tile layer `bus_stop`; de/ch GTFS with
+ * `name`, `sat`, `sun`, `min`, at from OSM with `src` = "osm" and without `sat`/`sun`/`min`; every
+ * stop in a file is shown, the selection happens when the file is built). All layers look alike
+ * and take part in the print placement like the pictograms: the symbol never drops out. Stop
+ * names are not shown (user decision), so stops without `name` need no special case.
+ * `source` is the country's source id (default: the German file, layer `busstops-main`); the other
+ * layers are `<source>-main`. `busstopLayersAll` has them all (buildStyle drops those without source).
  */
-export function busstopLayers(): LayerSpecification[] {
+export function busstopLayers(source: string = BUSSTOPS_SOURCE): LayerSpecification[] {
   return [
     {
-      id: "busstops-main",
+      id: source === BUSSTOPS_SOURCE ? "busstops-main" : `${source}-main`,
       type: "symbol",
-      source: BUSSTOPS_SOURCE,
+      source,
       "source-layer": "bus_stop",
       minzoom: BUSSTOP_MINZOOM,
       metadata: PLACEMENT_DISPLACE,
@@ -475,4 +479,9 @@ export function busstopLayers(): LayerSpecification[] {
       },
     },
   ];
+}
+
+/** Layers of every country's bus stop source. */
+export function busstopLayersAll(): LayerSpecification[] {
+  return BUSSTOP_COUNTRIES.flatMap((c) => busstopLayers(busstopsSourceId(c)));
 }

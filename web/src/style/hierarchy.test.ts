@@ -28,7 +28,7 @@ const CATEGORY = (id: string) => POI_CATEGORIES.find((c) => c.id === id)!;
 const style = (visibility = defaultVisibility()) =>
   buildStyle({
     pmtilesUrl: "https://example.invalid/x.pmtiles",
-    busstopsUrl: "https://example.invalid/busstops.pmtiles",
+    busstopsUrls: { de: "https://example.invalid/busstops.pmtiles" },
     glyphsUrl: "https://example.invalid/{fontstack}/{range}.pbf",
     relief: { dem: "dem-shared://{z}/{x}/{y}", contours: "dem-contour://{z}/{x}/{y}?test" },
     visibility,

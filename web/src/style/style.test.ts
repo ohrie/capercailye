@@ -154,7 +154,7 @@ const RELIEF = {
 
 const style = buildStyle({
   pmtilesUrl: "http://localhost/data/test.pmtiles",
-  busstopsUrl: "http://localhost/data/busstops.pmtiles",
+  busstopsUrls: { de: "http://localhost/data/busstops.pmtiles" },
   glyphsUrl: "http://localhost/fonts/{fontstack}/{range}.pbf",
   relief: RELIEF,
   visibility: defaultVisibility(),
@@ -241,10 +241,52 @@ describe("style", () => {
     }
   });
 
+  test("one bus stop switch controls the layers of every loaded country file", () => {
+    const all = buildStyle({
+      pmtilesUrl: "http://localhost/data/test.pmtiles",
+      busstopsUrls: {
+        de: "http://localhost/data/b.pmtiles",
+        ch: "http://localhost/data/b-ch.pmtiles",
+        at: "http://localhost/data/b-at.pmtiles",
+      },
+      glyphsUrl: "http://localhost/fonts/{fontstack}/{range}.pbf",
+      relief: RELIEF,
+      visibility: { ...defaultVisibility(), busstops: false },
+    });
+    const stops = all.layers.filter((l) => l.id.startsWith("busstops-"));
+    expect(stops.map((l) => [l.id, (l as { source: string }).source])).toEqual([
+      ["busstops-main", "busstops"],
+      ["busstops-ch-main", "busstops-ch"],
+      ["busstops-at-main", "busstops-at"],
+    ]);
+    for (const l of stops) expect(l.layout?.visibility, l.id).toBe("none");
+    expect(validateStyleMin(all).map((e) => e.message)).toEqual([]);
+    // A missing file (here ch) drops its source and layer only.
+    const part = buildStyle({
+      pmtilesUrl: "http://localhost/data/test.pmtiles",
+      busstopsUrls: {
+        de: "http://localhost/data/b.pmtiles",
+        at: "http://localhost/data/b-at.pmtiles",
+      },
+      glyphsUrl: "http://localhost/fonts/{fontstack}/{range}.pbf",
+      relief: RELIEF,
+      visibility: defaultVisibility(),
+    });
+    expect(part.layers.filter((l) => l.id.startsWith("busstops-")).map((l) => l.id)).toEqual([
+      "busstops-main",
+      "busstops-at-main",
+    ]);
+    expect(part.sources["busstops-ch"]).toBeUndefined();
+  });
+
   test("the bus stop group has a sidebar toggle and no OSM bus stops remain", () => {
     const g = GROUPS.find((x) => x.id === "busstops");
     expect(g?.label).toBe("Bus stops");
-    expect(g?.source).toBe("busstops");
+    expect(g?.layers().map((l) => l.id)).toEqual([
+      "busstops-main",
+      "busstops-ch-main",
+      "busstops-at-main",
+    ]);
     for (const l of style.layers) {
       if (l.id.startsWith("busstops-")) expect((l as { source: string }).source).toBe("busstops");
       else expect((l as { source?: string }).source).not.toBe("busstops");

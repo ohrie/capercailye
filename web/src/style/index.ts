@@ -3,7 +3,7 @@
 import type { LayerSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
-import { busstopsCredit, osmCredit, reliefCredit } from "../config";
+import { type BusstopsCountry, busstopsCredit, osmCredit, reliefCredit } from "../config";
 import { creditHtml } from "../credits";
 import { m } from "../paraglide/messages.js";
 import { buildingLayers } from "./buildings";
@@ -13,7 +13,7 @@ import { labelLayers, nameLayers } from "./labels";
 import { backgroundLayers, landcoverLayers } from "./landcover";
 import { gpxLayers } from "./gpx";
 import {
-  busstopLayers,
+  busstopLayersAll,
   POI_CATEGORIES,
   poiCategoryLayers,
   poiLayers,
@@ -24,7 +24,6 @@ import { protectedLayers } from "./protected";
 import { NETWORK_GROUPS, routeLayers, setRouteNetworks, waymarkLayers } from "./routes";
 import { shieldLayers, withoutShieldRefs } from "./shields";
 import {
-  BUSSTOPS_SOURCE,
   CONTOUR_SOURCE,
   DEM_SOURCE,
   GPX_SOURCE,
@@ -32,6 +31,7 @@ import {
   type ReliefUrls,
   WAYMARK_SOURCE,
   busstopsSource,
+  busstopsSourceId,
   contourSource,
   demSource,
   gpxSource,
@@ -233,8 +233,7 @@ export const GROUPS: LayerGroup[] = [
     },
     section: "symbols",
     defaultVisible: true,
-    source: BUSSTOPS_SOURCE,
-    layers: busstopLayers,
+    layers: busstopLayersAll,
   },
   {
     id: "labels",
@@ -303,8 +302,11 @@ function groupVisible(group: LayerGroup, visibility: GroupVisibility): boolean {
 
 export interface StyleOptions {
   pmtilesUrl: string;
-  /** GTFS bus stop PMTiles; without it the style has no bus stop source and no `busstops` layers. */
-  busstopsUrl?: string;
+  /**
+   * Bus stop PMTiles per country; a country without an entry has no source and no layers (a switch
+   * `busstops` controls all of them).
+   */
+  busstopsUrls?: Partial<Record<BusstopsCountry, string>>;
   glyphsUrl: string;
   /** Tile URLs of hillshade and contour sources (from maplibre-contour's DemSource, see tiles.ts). */
   relief: ReliefUrls;
@@ -345,12 +347,15 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
     [GPX_SOURCE]: gpxSource(opts.gpx),
     [WAYMARK_SOURCE]: waymarkSource(opts.waymarks),
   };
-  if (opts.busstopsUrl)
-    sources[BUSSTOPS_SOURCE] = busstopsSource(opts.busstopsUrl, credits.busstops);
+  for (const [country, url] of Object.entries(opts.busstopsUrls ?? {})) {
+    sources[busstopsSourceId(country as BusstopsCountry)] = busstopsSource(url, credits.busstops);
+  }
   const layers = GROUPS.flatMap((g) => {
     if (g.source && !sources[g.source]) return [];
     const visible = groupVisible(g, opts.visibility);
-    return g.layers(opts.visibility).map((layer) => {
+    // Groups with several optional sources (bus stops): a layer without its source is left out.
+    const present = g.layers(opts.visibility).filter((l) => !("source" in l) || sources[l.source]);
+    return present.map((layer) => {
       if (!layer.id.startsWith(`${g.id}-`)) {
         throw new Error(`Layer ${layer.id} must be prefixed with ${g.id}-`);
       }
