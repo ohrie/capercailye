@@ -24,6 +24,8 @@ import { areaOutside, interactionFor, type MapMode } from "./mode";
 import { m } from "./paraglide/messages.js";
 import { largestPlaceIn } from "./print/place";
 import { downloadBlob, exportLayout, type ExportResult, isAbortError } from "./print/export";
+import { initGridPanel, loadGrid } from "./grid-panel";
+import { GridOverlay } from "./print/grid-overlay";
 import { PrintPlacement, rectAround, withPlacementLayers } from "./placement";
 import type { Obstacle } from "./placement/displace";
 import { mmToLngLat, type RectMm } from "./placement/geo";
@@ -157,6 +159,8 @@ function setArea(area: Area): void {
 const frame = new PrintFrame(map, getState().print, setArea);
 // Mode "explore" (the start): no frame, no mask, no handles.
 frame.setVisible(false);
+
+const gridOverlay = new GridOverlay(map);
 
 /** Mode before drawing started: Escape returns there. */
 let modeBeforeDraw: MapMode = "explore";
@@ -318,6 +322,9 @@ subscribe((state, prev) => {
     waymarks.update();
   }
   if (state.gpx !== prev.gpx) applyGpxData();
+  if (state.grid !== prev.grid || state.print !== prev.print || state.mode !== prev.mode) {
+    gridOverlay.update();
+  }
 });
 
 /** Puts the loaded track (or nothing) on the map's `gpx` source; the fixed markers re-place. */
@@ -444,6 +451,7 @@ async function runExport(options: ExportCallOptions = {}): Promise<ExportResult>
       dpi: options.dpi ?? EXPORT_DPI,
       credits: credits.line,
       vectorTileZoom: options.vectorTileZoom,
+      grid: getState().grid,
       signal: controller.signal,
       onProgress: (n, total) => {
         if (total > 1) setStatus(m.app_status_page({ n, total }));
@@ -508,6 +516,11 @@ initSidebar({
     frame.update();
   },
 });
+{
+  const stored = loadGrid();
+  if (stored) setState({ grid: stored });
+}
+initGridPanel(document.getElementById("grid-panel")!);
 updatePrintInfo(layout());
 setAttribution(credits.sidebar);
 syncInteraction();

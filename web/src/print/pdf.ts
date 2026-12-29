@@ -9,6 +9,8 @@ import {
   type SizeMm,
 } from "./paper";
 import { m } from "../paraglide/messages.js";
+import type { GridSettings, Point, SheetGrid } from "./grid";
+import { drawGrid as drawUtmGrid } from "./grid-pdf";
 import { formatDistance, formatScale, scaleBarLength } from "./scale";
 
 /** PNG keeps line work crisp; JPEG would be faster and smaller. */
@@ -34,6 +36,14 @@ export interface PdfPageInput {
   sheet?: SheetInfo;
   /** Source credits for the sheet margin (without data dates, see credits.ts `line`). */
   credits: string;
+  utm?: {
+    grid: SheetGrid;
+    settings: GridSettings;
+    /** Global paper mm of the page position (MARGIN_MM, MARGIN_MM). */
+    origin: Point;
+    /** Line in the top margin (zone, square, spacing, datum). */
+    info?: string;
+  };
 }
 
 export interface PdfPageResult {
@@ -82,6 +92,17 @@ export function addSheetPage(doc: jsPDF, input: PdfPageInput, first: boolean): P
   }
 
   drawLegendStrip(doc, x0, y0, area, input.scale, input.credits, input.sheet);
+
+  if (input.utm) {
+    const { grid, settings, origin, info } = input.utm;
+    drawUtmGrid(doc, grid, settings, ([x, y]) => [x - origin[0] + x0, y - origin[1] + y0]);
+    if (info) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6);
+      doc.setTextColor(0);
+      doc.text(info, x0, y0 - 4.2);
+    }
+  }
 
   doc.setDrawColor(0);
   doc.setLineWidth(FRAME_LINE_MM);

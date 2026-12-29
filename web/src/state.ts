@@ -1,6 +1,7 @@
 // Minimal observable app state (no framework).
 import { type Area, computeLayout, type PrintMode, type SheetLayout } from "./print/layout";
 import type { Track } from "./gpx";
+import { DEFAULT_GRID, type GridSettings } from "./print/grid";
 import type { Orientation } from "./print/paper";
 import type { MapMode } from "./mode";
 import { defaultVisibility, type GroupVisibility } from "./style";
@@ -24,6 +25,8 @@ export interface AppState {
   visibility: GroupVisibility;
   /** The loaded GPX track (not persisted, like the area). */
   gpx: Track | null;
+  /** UTM grid (print/grid.ts). */
+  grid: GridSettings;
 }
 
 type Listener = (state: AppState, prev: AppState) => void;
@@ -34,6 +37,7 @@ let state: AppState = {
   printView: false,
   visibility: defaultVisibility(),
   gpx: null,
+  grid: DEFAULT_GRID,
 };
 const listeners = new Set<Listener>();
 

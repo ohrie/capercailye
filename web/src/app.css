@@ -656,6 +656,36 @@ span.switch__legend {
   z-index: 1;
 }
 
+/* UTM grid preview (print/grid-overlay.ts), below the frame. */
+.print-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+/* UTM grid settings (grid-panel.ts). */
+.grid-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.grid-group {
+  padding-block: var(--space-2);
+}
+
+.grid-color {
+  width: 56px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
 .print-frame__mask {
   fill: var(--frame-mask);
 }

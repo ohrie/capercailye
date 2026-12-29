@@ -2,7 +2,7 @@
 
 Maßgebliches Dokument für Coding-Agents: was das Projekt ist, wie es gebaut ist, was entschieden ist.
 Beschrieben ist, was **gebaut ist** (Stand 2026-11-15, geprüft am Code). Was nur geplant oder
-zurückgestellt ist, steht in 4.10 und 8. Bei Widerspruch zwischen Doku und Code gilt der Code; dann die
+zurückgestellt ist, steht in 4.11 und 8. Bei Widerspruch zwischen Doku und Code gilt der Code; dann die
 Doku korrigieren. Tiefendokumentation je Bereich: `web/README.md`, `tiles/SCHEMA.md`,
 `transit/README.md`, `deploy/README.md`.
 
@@ -26,7 +26,7 @@ im Betrieb DACH (Deutschland, Österreich, Schweiz); lokal zum Testen die Extrak
 - kein Vektor-PDF: die Karte steckt als Rasterbild (300 dpi) im PDF, nur der Blattrand ist Vektor
 - keine Offline-Nutzung: Relief (Mapterhorn) und Ortssuche (Photon) sind externe Dienste
 - kein Monitoring (siehe 6)
-- Optionale Kartenfeatures siehe 4.10
+- Optionale Kartenfeatures siehe 4.11
 
 ## 2. Festgelegte Entscheidungen
 
@@ -256,11 +256,23 @@ Credit-Texte gehören zur Lizenzprüfung und werden nicht ohne Abstimmung umform
   `/quellen/`.
 - Landingpage-Texte nennen nur Funktionen, die es gibt; keine erfundenen Zahlen.
 
-### 4.10 Nicht gebaut (bewusst zurückgestellt oder ausgeschlossen)
+### 4.10 UTM-Gitter
+
+- Zuschaltbar im Druck-Panel, standardmäßig aus. WGS 84 / ETRS89, eine Zone für das ganze Blattraster
+  (Gebietsmitte, sonst 31–34 fest gewählt).
+- Vorschau als SVG-Overlay, im PDF als Vektor; beide aus derselben Geometrie (`web/src/print/grid.ts`).
+- Einstellbar sind Gitterweite, Darstellung (Linien, Kreuze, Randmarken), Farbe, Stärke, Deckkraft,
+  Linienart, Randteilung (Standard 100 m), Beschriftung (Format, Lage, Seiten, Schrift) und die Zone
+  (mit EPSG-Nummer).
+- Randzeile wie auf amtlichen Karten: Zone, Planquadrat, Bezugssystem, EPSG, Gitterweite und
+  Meldebeispiel. Keine eigene Planzeiger-Seite.
+- Gespeichert wird nur auf Wunsch („Einstellungen merken“, Local Storage; steht in der Datenschutzerklärung).
+
+### 4.11 Nicht gebaut (bewusst zurückgestellt oder ausgeschlossen)
 
 Nicht ohne neuen Auftrag bauen:
 - Routenlegende am Blattrand (B5), Zeichenerklärung als PDF-Seite, Übersichtsblatt mit Blattschnitt,
-  UTM-Gitter, GPX-Kilometermarken (die Legende lebt nur in der Seitenleiste)
+  GPX-Kilometermarken (die Legende lebt nur in der Seitenleiste)
 - Routennamen entlang der Linie, Seilbahnen/Lifte, Wegoberfläche als Signatur, Furten/Tore/Schranken,
   Laub-/Nadelwald-Signatur, Einzelbäume/Hecken, Friedhöfe/Sportplätze/Parks, Gemeinde-/Kreisgrenzen, Infotafeln,
   Touristeninfo/Museen/Sehenswürdigkeiten, Bäder, Hochsitze, Bänke

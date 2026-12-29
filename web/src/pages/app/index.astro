@@ -192,6 +192,9 @@ const t = (key: keyof typeof m): string => (m[key] as (i: object, o: object) => 
           <span data-i18n="app_print_view">{t("app_print_view")}</span>
         </label>
 
+        <!-- Filled by src/grid-panel.ts. -->
+        <div class="field" id="grid-panel"></div>
+
         <p class="hint" id="print-info"></p>
         <p class="hint hint--warn" id="print-note" hidden></p>
 

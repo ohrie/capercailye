@@ -7,6 +7,7 @@ import type { Obstacle } from "../placement/displace";
 import type { VectorTileZoomMode } from "../style/sources";
 import { tileZoomHistogram } from "../tiles";
 import { getLocale } from "../paraglide/runtime.js";
+import { gridInfo, gridSpacing, gridZone, type GridSettings, sheetGrid } from "./grid";
 import { MAX_SHEETS, type SheetLayout } from "./layout";
 import { type Orientation, printableArea, type SizeMm } from "./paper";
 import {
@@ -15,10 +16,11 @@ import {
   finishPdf,
   IMAGE_FORMAT,
   type PdfMetadata,
+  type PdfPageInput,
   type PdfPageResult,
 } from "./pdf";
 import { renderMapImage } from "./render";
-import { formatScale } from "./scale";
+import { formatDistance, formatScale } from "./scale";
 
 export interface ExportOptions {
   style: StyleSpecification;
@@ -34,6 +36,8 @@ export interface ExportOptions {
   urban?: UrbanKeep;
   /** Largest settlement in the area (print/place.ts): in the PDF title, if there is one. */
   place?: string;
+  /** UTM grid on every sheet, if enabled. */
+  grid?: GridSettings;
   /** Checked before each sheet; the running sheet is finished first. */
   signal?: AbortSignal;
   /** Called before each sheet is rendered (1-based). */
@@ -122,6 +126,8 @@ export async function exportLayout(
   const doc = createPdf(layout.orientation, pdfMetadata(layout, opts.place));
   const pages: PageMeta[] = [];
   let pdfPage: PdfPageResult | undefined;
+  const grid = opts.grid?.enabled ? opts.grid : undefined;
+  const zone = grid && gridZone(grid.zone, layout.center);
 
   for (const sheet of layout.sheets) {
     if (opts.signal?.aborted) throw abortError();
@@ -138,6 +144,25 @@ export async function exportLayout(
       urban: opts.urban,
     });
     const tileZooms = tileZoomHistogram(tPage);
+    let utm: PdfPageInput["utm"];
+    if (grid && zone) {
+      const info = gridInfo(layout, sheet.center, zone, grid);
+      utm = {
+        grid: sheetGrid({ sheet, zoom: layout.zoom, scale: layout.scale, zone, settings: grid }),
+        settings: grid,
+        origin: [sheet.printMm.minX, sheet.printMm.minY],
+        info: grid.info
+          ? m.pdf_grid_info({
+              zone: info.zone,
+              square: info.square,
+              spacing: formatDistance(info.spacing),
+              datum: info.datum,
+              epsg: String(info.epsg),
+              example: info.example,
+            })
+          : undefined,
+      };
+    }
     pdfPage = addSheetPage(
       doc,
       {
@@ -145,6 +170,7 @@ export async function exportLayout(
         orientation: layout.orientation,
         scale: layout.scale,
         credits: opts.credits,
+        utm,
         sheet:
           total > 1
             ? {
